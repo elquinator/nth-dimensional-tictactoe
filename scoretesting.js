@@ -1010,11 +1010,13 @@ function main() {
     //console.log(D1BOARD)
     //console.log(objectToBoard(D1BOARD))
     //console.log(scorePossibleWins(D2BOARD))
-    const recommendedMoveList = [];
+    const recommendedMoveList = []; 
+    const moveWLs = [];
     for (let i = 0; i < 10; i++) {
-        const recommendedMove = getNextMove(objectToBoard(D1BOARDBLANK), 'O', "insane")
+        const [recommendedMove,moveWL] = getNextMove(objectToBoard(D1BOARDBLANK), 'X', "insane")
         recommendedMoveList.push(recommendedMove)
-        console.log(recommendedMove)
+        moveWLs.push(moveWL)
+        //console.log(recommendedMove)
     }
     console.log(recommendedMoveList);
 } 

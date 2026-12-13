@@ -72,6 +72,22 @@ export function isDuplicateId(id) {
     return !isUnique;
 }
 
+function getMoveType(move) {
+    const lastBoardMove = move.slice(move.length - 2);
+    if (lastBoardMove[0] % 2 === 0 && lastBoardMove[1] % 2 === 0) {
+        //corner
+        return "corner";
+    }
+    else if (lastBoardMove[0] === 1 && lastBoardMove[1] === 1) {
+        //center
+        return "center";
+    }
+    else {
+        //edge
+        return "edge";
+    }
+}
+
 export class Game {
     #error;
     constructor(gameID, gameDimension = 1, undoEnabled = false) {
@@ -87,6 +103,34 @@ export class Game {
         this.gameHasEnded = false; 
         this.undoEnabled = undoEnabled;
         this.botDifficulty = null;
+        this.statistics = {
+            moveStats: {
+                cornerStats: {
+                    wins: 0,
+                    losses: 0,
+                    draws: 0,
+                    sims: 0,
+                    RAVEWins: 0,
+                    RAVESims: 0
+                },
+                edgeStats: {
+                    wins: 0,
+                    losses: 0,
+                    draws: 0,
+                    sims: 0,
+                    RAVEWins: 0,
+                    RAVESims: 0
+                },
+                centerStats: {
+                    wins: 0,
+                    losses: 0,
+                    draws: 0,
+                    sims: 0,
+                    RAVEWins: 0,
+                    RAVESims: 0
+                }
+            },
+        };
         const tempBoard = new BoardTree(null, gameDimension, 0, 0);
         this.boardObj = boardToObject(tempBoard);
     }
@@ -132,6 +176,15 @@ export class Game {
             const board = objectToBoard(this.boardObj);
             evaluateMoveOnBoardTree(this.moves.length % 2 === 0 ? 'O' : 'X', move, board);
             this.boardObj = boardToObject(board);
+        }
+    }
+    updateMoveStats(moveWL) {
+        // {move: {wins, losses, draws, sims, ravewins, ravesims}}
+        for (const [move, stats] of Object.entries(moveWL)) {
+            const moveType = getMoveType(move);
+            for (const [stat, value] of Object.entries(stats)) {
+                this.statistics.moveStats[`${moveType}Stats`][stat] += value;
+            }
         }
     }
     getBoard() {

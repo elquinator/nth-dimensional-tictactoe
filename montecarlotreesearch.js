@@ -1,12 +1,35 @@
 import _ from "lodash";
 import { evaluateMoveOnBoardTree, getAvailableMoves } from "./util.js";
 import { DEBUGMODE } from "./constants.js";
-
+import { start } from "node:repl";
 
 const THINKINGDURATION = 100; // in seconds
-const THINKINGROUNDNUMWEIGHT = 1;
+const THINKINGROUNDNUMWEIGHT = 20;
 const EXPLORATIONPARAM = Math.sqrt(2);
 const BETACONSTANT = 1;
+const configuration = {
+    betaConstant: BETACONSTANT,
+    //assume MC or RAVE is always true
+    xSAEFormulaOptions: {
+        useMC: true,
+        useExploration: true,
+        useRave: true
+    },
+    oSAEFormulaOptions: {
+        useMC: true,
+        useExploration: true,
+        useRave: true
+    },
+    formulaOptions: null,
+    thinkingDuration: THINKINGDURATION,
+    thinkingRoundNumWeight: THINKINGROUNDNUMWEIGHT,
+    explorationParam: EXPLORATIONPARAM
+}
+export function configure(options) {
+    console.log(configuration, options)
+    Object.assign(configuration, options)
+    console.log(configuration, options)
+}
 
 class MonteCarloTree {
     constructor(player, parent = null, move = null, depth = 0) {
@@ -25,23 +48,80 @@ class MonteCarloTree {
         //DEBUGGING ONLY, NO UTIL
         this.losses = 0;
         this.draws = 0;
+
+        //debugging stats
+        this.tidbits = {
+            simDeltas: [],
+            childSims: [],
+            childWins: []
+        };
     }
 }
 
-
-
-const beta = (MCSims, RAVESims) => {
-    return ((RAVESims)/(MCSims+RAVESims+(4 * Math.pow(BETACONSTANT, 2) * MCSims * RAVESims)))
+function calculateTidbits(node) {
+    if (node.children.length === 0) {
+        return;
+    }
+    else {
+        const childSims = [];
+        const childWins = [];
+        for (const child of node.children) {
+            childSims.push(child.simulationCount / node.simulationCount);
+            childWins.push(child.winCount / node.simulationCount)
+            calculateTidbits(child);
+        }
+        const sortedSims = childSims.sort((a, b) => b - a);
+        const simDeltas = sortedSims.slice(1).map((num, i) => num - sortedSims[i])
+        const sortedWins = childWins.sort((a, b) => b - a);
+        const winDeltas = sortedWins.slice(1).map((num, i) => num - sortedWins[i])
+        node.tidbits.simDeltas = simDeltas;
+        node.tidbits.winDeltas = winDeltas;
+        node.tidbits.childSims = sortedSims;
+        node.tidbits.childWins = sortedWins;
+        node.tidbits.averageWinDelta = winDeltas.reduce((sum, num) => sum + num, 0) / winDeltas.length;
+    }
+    return;
 }
 
-const MCScore = (winCount, simulationCount) => { return (winCount / simulationCount) }
+function STDDev(node) {
+    const childCount = node.children.length;
+    if (childCount === 0) {
+        return 0;
+    }
+    const meanWins = node.children.reduce((wins, child) => wins + child.winCount, 0) / childCount;
+    const winSTDDiv = Math.sqrt(node.children.reduce((diffSum, child) => diffSum + Math.pow(child.winCount - meanWins, 2), 0) / childCount);
+    return winSTDDiv;
+}
 
-const RAVEScore = (RAVEWinCount, RAVESimulationCount) => { return (RAVEWinCount / RAVESimulationCount) }
+const beta = (MCSims, RAVESims) => {
+    if (!configuration.formulaOptions.useRave && configuration.formulaOptions.useMC) {
+        return 0;
+    }
+    else if (configuration.formulaOptions.useRave && !configuration.formulaOptions.useMC) {
+        return 1;
+    }
+    return (MCSims === 0 || RAVESims === 0 ? .5 : (RAVESims) / (MCSims + RAVESims + (4 * Math.pow(configuration.betaConstant, 2) * MCSims * RAVESims)))
+}
 
-const explorationTerm = (simulationCount, parentSimulationCount) => { (EXPLORATIONPARAM * Math.sqrt(Math.log(parentSimulationCount) / simulationCount)) }
+const multiply = (a, b) => { return a === 0 || b === 0 ? 0 : a * b }
 
-const scoreUCB = (winCount, simulationCount, parentSimulationCount, RAVEWinCount, RAVESimulationCount) => {
-    return ( ((1 - beta(simulationCount, RAVESimulationCount)) * MCScore(winCount, simulationCount)) + ((beta(simulationCount, RAVESimulationCount)) * RAVEScore(RAVEWinCount, RAVESimulationCount)) + explorationTerm(simulationCount, parentSimulationCount))
+const MCScore = (winCount, simulationCount) => { return (simulationCount === 0 ? Infinity : winCount / simulationCount) }
+
+const RAVEScore = (RAVEWinCount, RAVESimulationCount) => { return (RAVESimulationCount === 0 ? 0 : RAVEWinCount / RAVESimulationCount) }
+
+const explorationTerm = (simulationCount, parentSimulationCount, depth) => { return (simulationCount === 0 ? Infinity : Math.pow(1, depth) * (configuration.explorationParam * Math.sqrt(Math.log(parentSimulationCount) / simulationCount))) }
+
+const scoreMCRAVEUCB = (winCount, simulationCount, parentSimulationCount, RAVEWinCount, RAVESimulationCount, depth, STDDev) => {
+    //console.log([MCScore(winCount, simulationCount), RAVEScore(RAVEWinCount,RAVESimulationCount), explorationTerm(simulationCount, parentSimulationCount), beta(simulationCount, RAVESimulationCount)])
+    return (multiply(1 - beta(simulationCount, RAVESimulationCount), MCScore(winCount, simulationCount)) + multiply(beta(simulationCount, RAVESimulationCount)), RAVEScore(RAVEWinCount, RAVESimulationCount) + configuration.formulaOptions.useExploration * explorationTerm(simulationCount, parentSimulationCount, depth)) //(simulationCount === 0 ? 0 : Math.sqrt(Math.log(STDDev + 1)) / simulationCount)
+}
+
+const scoreMCUCB = (winCount, simulationCount, parentSimulationCount, depth) => {
+    return (MCScore(winCount, simulationCount) + explorationTerm(simulationCount, parentSimulationCount, depth)) //depth % 2 === 0 ? simulationCount - winCount : 
+}
+
+const scoreMC = (winCount, simulationCount) => {
+    return MCScore(winCount, simulationCount)
 }
 
 function leafWalk(node, board) {
@@ -49,7 +129,8 @@ function leafWalk(node, board) {
         return node
     }
     else {
-        const nodeScores = node.children.map((child) => {return (child.simulationCount === 0 ? Infinity : scoreUCB(child.winCount, child.simulationCount, node.simulationCount, node.RAVEWinCount, node.RAVESimulationCount))})
+        //allow player based formula options
+        const nodeScores = node.children.map((child) => {return (scoreMCRAVEUCB(child.winCount, child.simulationCount, node.simulationCount, child.RAVEWinCount, child.RAVESimulationCount, child.depth, child.draws, STDDev(child)))})
         let max = nodeScores[0];
         let indexOfMax = 0;
         for (let i = 1; i < nodeScores.length; i++) {
@@ -89,28 +170,31 @@ function selectAndExpand(rootNode, rootBoard) {
 
 const _LASTSIMULATE = [];
 
-function simulate(currentPlayer, board, botToken, moveList = []) {
+function simulate(currentPlayer, board, botToken, botMoveList = [], playerMoveList = []) {
     if (board.wonBy !== '') {
-        return [board.wonBy, moveList]
+        return [board.wonBy, botMoveList, playerMoveList]
     }
     else {
         const possibleMoves = getAvailableMoves(board);
         // if draw happens
         if (possibleMoves.length === 0) {
-            return ['-', moveList];
+            return ['-', botMoveList, playerMoveList];
         }
         const chosenMove = possibleMoves[Math.floor(possibleMoves.length * Math.random())];
         _LASTSIMULATE.push(chosenMove)
         evaluateMoveOnBoardTree(currentPlayer, chosenMove, board);
         if (currentPlayer === botToken) {
-            moveList.push(chosenMove);
+            botMoveList.push(chosenMove);
         }
-        return simulate(currentPlayer === 'X' ? 'O' : 'X', board, botToken, moveList);
+        else {
+            playerMoveList.push(chosenMove)
+        }
+        return simulate(currentPlayer === 'X' ? 'O' : 'X', board, botToken, botMoveList, playerMoveList);
     }
 }
 
-function backpropagate(leafNode, winIncrement, simulatedWinner, botRAVEMoveList, botToken) {
-    const moveListToCheck = botRAVEMoveList.slice(0, botRAVEMoveList.length-1)
+function backpropagate(leafNode, winIncrement, simulatedWinner, botRAVEMoveList, playerRAVEMoveList, botToken) {
+    const moveListToCheck = leafNode.player === botToken ? botRAVEMoveList : playerRAVEMoveList//.slice(0, botRAVEMoveList.length-1)
     //MC
     leafNode.winCount += winIncrement;
     leafNode.simulationCount += 1;
@@ -140,7 +224,10 @@ function backpropagate(leafNode, winIncrement, simulatedWinner, botRAVEMoveList,
         if (leafNode.player === botToken) {
             botRAVEMoveList.push(leafNode.move);
         }
-        backpropagate(leafNode.parent, winIncrement === 0.5 ? 0.5 : leafNode.player === simulatedWinner ? 0 : 1, simulatedWinner, botRAVEMoveList)
+        else {
+            playerRAVEMoveList.push(leafNode.move);
+        }
+        backpropagate(leafNode.parent, winIncrement === 0.5 ? 0.5 : leafNode.player === simulatedWinner ? 0 : 1, simulatedWinner, botRAVEMoveList, playerRAVEMoveList, botToken)
     }
 }
 
@@ -150,31 +237,33 @@ function executeRound(rootNode, board) {
     if (!leaf.isDead && (rootBoard.wonBy !== '' || getAvailableMoves(rootBoard).length === 0)) {
         leaf.isDead = true;
     }
-    let [simulatedWinner, botRAVEMoveList] = leaf.isDead ? rootBoard.wonBy === "" ? ['-', []] : [rootBoard.wonBy, []] : simulate(leaf.player, rootBoard, rootNode.player);
-    backpropagate(leaf, simulatedWinner === '-' ? 0.5 : leaf.player === simulatedWinner ? 1 : 0, simulatedWinner, botRAVEMoveList, rootNode.player)
+    let [simulatedWinner, botRAVEMoveList, playerRAVEMoveList] = leaf.isDead ? rootBoard.wonBy === "" ? ['-', [], []] : [rootBoard.wonBy, [], []] : simulate(leaf.player, rootBoard, rootNode.player);
+    backpropagate(leaf, simulatedWinner === '-' ? 0.5 : leaf.player === simulatedWinner ? 1 : 0, simulatedWinner, botRAVEMoveList, playerRAVEMoveList, rootNode.player)
     _LASTSIMULATE.length = 0
 }
 
 export function simulateGames(board, currentPlayer) {
     const rootNode = new MonteCarloTree(currentPlayer === 'X' ? 'O' : 'X');
-    const startTime = Math.floor(Date.now() / 1000)
+    const startTime = Date.now()
     let roundNum = 0;
     while (true) {
-        if (Math.floor(Date.now() / 1000) - startTime > THINKINGDURATION ||  roundNum > THINKINGROUNDNUMWEIGHT * 2000 * Math.pow(9, board.depth-1)) { 
+        if (Math.floor(Date.now() / 1000) - Math.floor(startTime / 1000) > configuration.thinkingDuration ||  roundNum > configuration.thinkingRoundNumWeight * 2000 * Math.pow(9, board.depth-1)) { 
             break;
         }
         if (true && roundNum % 1000 === 0) {
-            console.log("round: " + roundNum);
+            //console.log("round: " + roundNum);
         }
         roundNum++;
         executeRound(rootNode, board);
     }
+    const timeTaken = Date.now() - startTime;
     const scores = {};
     //sctructure is {%move : {wins: #, loss: #, draws: #}}
     const moveWL = {}
-    rootNode.children.map((childNode) => { moveWL[childNode.move] = { wins: childNode.winCount, losses: childNode.losses, draws: childNode.draws }})
+    rootNode.children.map((childNode) => { moveWL[childNode.move] = { WLD: (childNode.draws) / (childNode.simulationCount), wins: childNode.winCount, sims: childNode.simulationCount, RAVEWins: childNode.RAVEWinCount, RAVESims: childNode.RAVESimulationCount, losses: childNode.losses, draws: childNode.draws}})
     rootNode.children.map((childNode) => { scores[childNode.move] = childNode.simulationCount });
-    return { moveScores: scores, moveWL: moveWL };
+    calculateTidbits(rootNode);
+    return { moveScores: scores, moveWL: moveWL, timeTaken: timeTaken };
 }
 
 function applyDifficultyToMoveset(scores, difficulty) {
@@ -189,13 +278,14 @@ function applyDifficultyToMoveset(scores, difficulty) {
     return chosenPossibleMoves[Math.floor(chosenPossibleMoves.length * Math.random())][0]
 }
 
-export function getNextMove(board, currentPlayer, botDifficulty) {
-    const {moveScores} = simulateGames(board, currentPlayer)
+export function getNextMove(board, currentPlayer) {
+    configuration.formulaOptions = currentPlayer === "X" ? configuration.xSAEFormulaOptions : configuration.oSAEFormulaOptions;
+    const {moveScores, moveWL, timeTaken} = simulateGames(board, currentPlayer)
     if (Object.keys(moveScores).length === 0) {
         return [];
     }
     const sortedScores = Object.entries(moveScores).sort((a, b) => b[1] - a[1]) //scores sorted descendingly in array format
-    return applyDifficultyToMoveset(sortedScores, botDifficulty)
+    return [sortedScores, moveWL, timeTaken]
 
     //return Object.keys(moveScores).reduce((a, b) => moveScores[a] > moveScores[b] ? a : b, []); //returns move corresponding to highest score
 }

@@ -116,12 +116,14 @@ app.put("/games/:game_id", (req, res) => {
                     game.updateMoves(body.move);
                 }
                 if (game.isComputerGame && !game.gameHasEnded) {
-                    const selectedMove = getNextMove(game.getBoard(), game.playerX === BOTNAME ? 'X' : 'O', game.botDifficulty)
+                    const [selectedMoves, moveWL] = getNextMove(game.getBoard(), game.playerX === BOTNAME ? 'X' : 'O', game.botDifficulty)
+                    const selectedMove = selectedMoves[0];
                     if (selectedMove.length === 0) {
                         game.gameHasEnded = true;
                     }
                     else {
                         game.updateMoves(selectedMove.split(',').map(Number));
+                        game.updateMoveStats(moveWL);
                     }
                 }
                 game.save();
