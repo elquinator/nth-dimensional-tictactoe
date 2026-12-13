@@ -136,7 +136,7 @@ export function AnalysisMode() {
             })
         })
         const jsonResponse = await response.json()
-        setScores(jsonResponse.moveScores)
+        setScores(jsonResponse.moveWL) //.moveScores or moveWL
     }, [gameDimension, boardTree, botPlayingAs])
 
     return (
@@ -144,7 +144,16 @@ export function AnalysisMode() {
             <GetDimension />
             <TokenSelector />
             <div>
-                {JSON.stringify(scores)}
+                {Object.entries(scores).map(([key, value]) => (
+                    <div key={key}>
+                        <strong>{key} - </strong>
+                        {Object.entries(value).map((keyvaluepair) => (
+                            <p1>
+                                {' ' + keyvaluepair[0]}: {keyvaluepair[1]}
+                            </p1>
+                        ))}
+                    </div>
+                )) }
             </div>
             <Board depth={gameDimension} row={0} column={0} handleMove={handleMove} treeNode={boardTree} />
             <button onClick={analyzePosition}>
