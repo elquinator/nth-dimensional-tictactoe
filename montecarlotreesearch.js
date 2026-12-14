@@ -31,20 +31,26 @@ export function configure(options) {
     console.log(configuration, options)
 }
 
-class MonteCarloTree {
-    constructor(player, parent = null, move = null, depth = 0) {
+export class MonteCarloTree {
+    constructor(player, possibleMoves, parent = null, move = null, depth = 0) {
         this.player = player;
         this.winCount = 0;
         this.simulationCount = 0;
         this.depth = depth; // not actually necessary to code, purely for debugging
         this.move = move;
+        this.possibleMoves = possibleMoves;
         this.children = [];
         this.parent = parent;
         this.isDead = false;
         
-        this.RAVEWinCount = 0;
-        this.RAVESimulationCount = 0;
+        this.RAVEWinCount = {}; //move: ravewincount
+        this.RAVESimulationCount = {}; //move: ravesimcount
 
+        for (let possibleMove of possibleMoves) {
+            this.RAVEWinCount[possibleMove] = 0;
+            this.RAVESimulationCount[possibleMove] = 0;
+        }
+        
         //DEBUGGING ONLY, NO UTIL
         this.losses = 0;
         this.draws = 0;
@@ -125,12 +131,12 @@ const scoreMC = (winCount, simulationCount) => {
 }
 
 function leafWalk(node, board) {
-    if (node.children.length === 0) {
+    if (node.children.length === 0 || node.possibleMoves.length !== 0) {
         return node
     }
     else {
         //allow player based formula options
-        const nodeScores = node.children.map((child) => {return (scoreMCRAVEUCB(child.winCount, child.simulationCount, node.simulationCount, child.RAVEWinCount, child.RAVESimulationCount, child.depth, child.draws, STDDev(child)))})
+        const nodeScores = node.children.map((child) => {return (scoreMCRAVEUCB(child.winCount, child.simulationCount, node.simulationCount, node.RAVEWinCount[child.move] ?? 0, node.RAVESimulationCount[child.move] ?? 0, child.depth, child.draws, STDDev(child)))})
         let max = nodeScores[0];
         let indexOfMax = 0;
         for (let i = 1; i < nodeScores.length; i++) {
@@ -154,18 +160,17 @@ function selectAndExpand(rootNode, rootBoard) {
         return leaf;
     }
     const nextPlayer = leaf.player === 'O' ? 'X' : 'O';
-    const possibleMoves = getAvailableMoves(rootBoard);
+    const possibleMoves = leaf.possibleMoves;
     // if node reached where game ends
     if (possibleMoves.length === 0 || rootBoard.wonBy !== '') {
         return leaf;
     }
-    for (const possibleMove of possibleMoves) {
-        const newNode = new MonteCarloTree(nextPlayer, leaf, possibleMove, leaf.depth + 1);
-        leaf.children.push(newNode);
-    }
     const chosenMoveIndex = Math.floor(possibleMoves.length * Math.random());
-    evaluateMoveOnBoardTree(nextPlayer, possibleMoves[chosenMoveIndex], rootBoard);
-    return leaf.children[chosenMoveIndex];
+    const chosenMove = possibleMoves.splice(chosenMoveIndex, 1)[0];
+    evaluateMoveOnBoardTree(nextPlayer, chosenMove, rootBoard);
+    const newNode = new MonteCarloTree(nextPlayer, getAvailableMoves(rootBoard), leaf, chosenMove, leaf.depth + 1);
+    leaf.children.push(newNode);
+    return newNode;
 }
 
 const _LASTSIMULATE = [];
@@ -200,10 +205,10 @@ function backpropagate(leafNode, winIncrement, simulatedWinner, botRAVEMoveList,
     leafNode.simulationCount += 1;
 
     //RAVE
-    for (let node of leafNode.children) {
-        if (moveListToCheck.some(move => _.isEqual(move, node.move))) {
-            node.RAVEWinCount += winIncrement;
-            node.RAVESimulationCount++;
+    for (let possibleMove of Object.keys(leafNode.RAVEWinCount)) {
+        if (moveListToCheck.some(move => move.join(',') === possibleMove)) {
+            leafNode.RAVEWinCount[possibleMove] += winIncrement;
+            leafNode.RAVESimulationCount[possibleMove]++;
         }
     }
 
@@ -242,12 +247,14 @@ function executeRound(rootNode, board) {
     _LASTSIMULATE.length = 0
 }
 
-export function simulateGames(board, currentPlayer) {
-    const rootNode = new MonteCarloTree(currentPlayer === 'X' ? 'O' : 'X');
+export function simulateRounds(board, currentPlayer, rootNode = null) {
+    if (!rootNode) {
+        rootNode = new MonteCarloTree(currentPlayer === 'X' ? 'O' : 'X', getAvailableMoves(board));
+    }
     const startTime = Date.now()
     let roundNum = 0;
     while (true) {
-        if (Math.floor(Date.now() / 1000) - Math.floor(startTime / 1000) > configuration.thinkingDuration ||  roundNum > configuration.thinkingRoundNumWeight * 2000 * Math.pow(9, board.depth-1)) { 
+        if (Math.floor(Date.now() / 1000) - Math.floor(startTime / 1000) > configuration.thinkingDuration ||  rootNode.simulationCount > configuration.thinkingRoundNumWeight * 2000 * Math.pow(9, board.depth-1)) { 
             break;
         }
         if (true && roundNum % 1000 === 0) {
@@ -260,7 +267,7 @@ export function simulateGames(board, currentPlayer) {
     const scores = {};
     //sctructure is {%move : {wins: #, loss: #, draws: #}}
     const moveWL = {}
-    rootNode.children.map((childNode) => { moveWL[childNode.move] = { WLD: (childNode.draws) / (childNode.simulationCount), wins: childNode.winCount, sims: childNode.simulationCount, RAVEWins: childNode.RAVEWinCount, RAVESims: childNode.RAVESimulationCount, losses: childNode.losses, draws: childNode.draws}})
+    rootNode.children.map((childNode) => { moveWL[childNode.move] = { WLD: (childNode.draws) / (childNode.simulationCount), wins: childNode.winCount, sims: childNode.simulationCount, RAVEWins: rootNode.RAVEWinCount[childNode.move], RAVESims: rootNode.RAVESimulationCount[childNode.move], losses: childNode.losses, draws: childNode.draws}})
     rootNode.children.map((childNode) => { scores[childNode.move] = childNode.simulationCount });
     calculateTidbits(rootNode);
     return { moveScores: scores, moveWL: moveWL, timeTaken: timeTaken };
@@ -278,9 +285,9 @@ function applyDifficultyToMoveset(scores, difficulty) {
     return chosenPossibleMoves[Math.floor(chosenPossibleMoves.length * Math.random())][0]
 }
 
-export function getNextMove(board, currentPlayer) {
+export function getNextMove(board, currentPlayer, rootNode = null) {
     configuration.formulaOptions = currentPlayer === "X" ? configuration.xSAEFormulaOptions : configuration.oSAEFormulaOptions;
-    const {moveScores, moveWL, timeTaken} = simulateGames(board, currentPlayer)
+    const {moveScores, moveWL, timeTaken} = simulateRounds(board, currentPlayer, rootNode)
     if (Object.keys(moveScores).length === 0) {
         return [];
     }

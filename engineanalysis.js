@@ -1,7 +1,7 @@
 import { getNextMove } from "./montecarlotreesearch.js";
-import { BoardTree, evaluateMoveOnBoardTree } from "./util.js";
+import { BoardTree, evaluateMoveOnBoardTree, getAvailableMoves } from "./util.js";
 import { parseArgs } from "node:util";
-import { configure } from "./montecarlotreesearch.js";
+import { configure, MonteCarloTree } from "./montecarlotreesearch.js";
 
 function runGame(gameDepth) {
     let totalTimeSpentX = 0;
@@ -13,8 +13,10 @@ function runGame(gameDepth) {
     };
     let currentPlayer = 'X';
     const board = new BoardTree(null, gameDepth, 0, 0);
+    let rootNode = new MonteCarloTree(currentPlayer === 'X' ? 'O' : 'X', getAvailableMoves(board))
     while (board.wonBy === '') {
-        const nextMove = getNextMove(board, currentPlayer);
+        const nextMove = getNextMove(board, currentPlayer, rootNode);
+        rootNode = rootNode.children.find(child => child.move.join(',') === nextMove[0][0][0]);
         if (nextMove.length === 0) {
             break;
         }
@@ -43,7 +45,7 @@ const mainOptions = {
     xSAEFormulaOptions: {
         useMC: true,
         useExploration: true,
-        useRave: true
+        useRave: false
     },
     oSAEFormulaOptions: {
         useMC: true,
@@ -51,7 +53,7 @@ const mainOptions = {
         useRave: true
     },
     thinkingDuration: 100,
-    thinkingRoundNumWeight: 2,
+    thinkingRoundNumWeight: 1,
     explorationParam: Math.sqrt(2)
 }
 
@@ -98,4 +100,4 @@ function main() {
     console.log(aggregateStats)
 }
 
-console.log(simulateGames(10,1))
+console.log(simulateGames(10,2))
