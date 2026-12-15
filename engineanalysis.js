@@ -8,6 +8,7 @@ function runGame(gameDepth) {
     let totalTimeSpentO = 0;
     let numberOfMovesPlayedX = 0;
     let numberOfMovesPlayedO = 0;
+    const moveList = [];
     const gameStats = {
         winner: ''
     };
@@ -15,12 +16,13 @@ function runGame(gameDepth) {
     const board = new BoardTree(null, gameDepth, 0, 0);
     let rootNode = new MonteCarloTree(currentPlayer === 'X' ? 'O' : 'X', getAvailableMoves(board))
     while (board.wonBy === '') {
-        const nextMove = getNextMove(board, currentPlayer, rootNode);
+        const nextMove = getNextMove(board, currentPlayer, moveList, rootNode);
         rootNode = rootNode.children.find(child => child.move.join(',') === nextMove[0][0][0]);
         if (nextMove.length === 0) {
             break;
         }
         const move = nextMove[0][0][0].split(',').map(Number)
+        moveList.push(move);
         console.log(`${currentPlayer} played ${move}`)
         if (currentPlayer === 'X') {
             totalTimeSpentX += nextMove[2];
@@ -45,7 +47,7 @@ const mainOptions = {
     xSAEFormulaOptions: {
         useMC: true,
         useExploration: true,
-        useRave: false
+        useRave: true
     },
     oSAEFormulaOptions: {
         useMC: true,
@@ -100,4 +102,6 @@ function main() {
     console.log(aggregateStats)
 }
 
-console.log(simulateGames(10,2))
+//console.log(simulateGames(10,2))
+console.log(simulateGames(10,1))
+console.log()

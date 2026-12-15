@@ -1,10 +1,11 @@
 import _ from "lodash";
-import { evaluateMoveOnBoardTree, getAvailableMoves } from "./util.js";
+import { BoardTree, evaluateMoveOnBoardTree, evaluateMovesOnBoardTree, getAvailableMoves } from "./util.js";
 import { DEBUGMODE } from "./constants.js";
 import { start } from "node:repl";
+import { memoize } from 'micro-memoize';
 
 const THINKINGDURATION = 100; // in seconds
-const THINKINGROUNDNUMWEIGHT = 20;
+const THINKINGROUNDNUMWEIGHT = 1;
 const EXPLORATIONPARAM = Math.sqrt(2);
 const BETACONSTANT = 1;
 const configuration = {
@@ -26,9 +27,9 @@ const configuration = {
     explorationParam: EXPLORATIONPARAM
 }
 export function configure(options) {
-    console.log(configuration, options)
+    //console.log(configuration, options)
     Object.assign(configuration, options)
-    console.log(configuration, options)
+    //console.log(configuration, options)
 }
 
 export class MonteCarloTree {
@@ -42,6 +43,7 @@ export class MonteCarloTree {
         this.children = [];
         this.parent = parent;
         this.isDead = false;
+        this.score = null;
         
         this.RAVEWinCount = {}; //move: ravewincount
         this.RAVESimulationCount = {}; //move: ravesimcount
@@ -115,12 +117,22 @@ const MCScore = (winCount, simulationCount) => { return (simulationCount === 0 ?
 
 const RAVEScore = (RAVEWinCount, RAVESimulationCount) => { return (RAVESimulationCount === 0 ? 0 : RAVEWinCount / RAVESimulationCount) }
 
-const explorationTerm = (simulationCount, parentSimulationCount, depth) => { return (simulationCount === 0 ? Infinity : Math.pow(1, depth) * (configuration.explorationParam * Math.sqrt(Math.log(parentSimulationCount) / simulationCount))) }
+const explorationTerm = (simulationCount, parentSimulationCount, depth) => {
+    return (
+        simulationCount === 0 ? Infinity : Math.pow(1, depth)
+            * (configuration.explorationParam
+            * Math.sqrt(Math.log(parentSimulationCount) / simulationCount)))
+}
 
 const scoreMCRAVEUCB = (winCount, simulationCount, parentSimulationCount, RAVEWinCount, RAVESimulationCount, depth, STDDev) => {
     //console.log([MCScore(winCount, simulationCount), RAVEScore(RAVEWinCount,RAVESimulationCount), explorationTerm(simulationCount, parentSimulationCount), beta(simulationCount, RAVESimulationCount)])
-    return (multiply(1 - beta(simulationCount, RAVESimulationCount), MCScore(winCount, simulationCount)) + multiply(beta(simulationCount, RAVESimulationCount)), RAVEScore(RAVEWinCount, RAVESimulationCount) + configuration.formulaOptions.useExploration * explorationTerm(simulationCount, parentSimulationCount, depth)) //(simulationCount === 0 ? 0 : Math.sqrt(Math.log(STDDev + 1)) / simulationCount)
+    return (
+        multiply(1 - beta(simulationCount, RAVESimulationCount), MCScore(winCount, simulationCount))
+        + multiply(beta(simulationCount, RAVESimulationCount)), RAVEScore(RAVEWinCount, RAVESimulationCount)
+        + configuration.formulaOptions.useExploration * explorationTerm(simulationCount, parentSimulationCount, depth)) //(simulationCount === 0 ? 0 : Math.sqrt(Math.log(STDDev + 1)) / simulationCount)
 }
+
+const memoScore = memoize(scoreMCRAVEUCB);
 
 const scoreMCUCB = (winCount, simulationCount, parentSimulationCount, depth) => {
     return (MCScore(winCount, simulationCount) + explorationTerm(simulationCount, parentSimulationCount, depth)) //depth % 2 === 0 ? simulationCount - winCount : 
@@ -136,7 +148,21 @@ function leafWalk(node, board) {
     }
     else {
         //allow player based formula options
-        const nodeScores = node.children.map((child) => {return (scoreMCRAVEUCB(child.winCount, child.simulationCount, node.simulationCount, node.RAVEWinCount[child.move] ?? 0, node.RAVESimulationCount[child.move] ?? 0, child.depth, child.draws, STDDev(child)))})
+        const nodeScores = node.children.map((child) => {
+            if (!child.score) {
+                child.score =
+                    scoreMCRAVEUCB(
+                        child.winCount,
+                        child.simulationCount,
+                        node.simulationCount,
+                        node.RAVEWinCount[child.move] ?? 0,
+                        node.RAVESimulationCount[child.move] ?? 0,
+                        child.depth,
+                        child.draws
+                    );
+            }
+            return child.score;
+        })
         let max = nodeScores[0];
         let indexOfMax = 0;
         for (let i = 1; i < nodeScores.length; i++) {
@@ -203,12 +229,39 @@ function backpropagate(leafNode, winIncrement, simulatedWinner, botRAVEMoveList,
     //MC
     leafNode.winCount += winIncrement;
     leafNode.simulationCount += 1;
+    leafNode.score = null;
 
     //RAVE
-    for (let possibleMove of Object.keys(leafNode.RAVEWinCount)) {
-        if (moveListToCheck.some(move => move.join(',') === possibleMove)) {
-            leafNode.RAVEWinCount[possibleMove] += winIncrement;
-            leafNode.RAVESimulationCount[possibleMove]++;
+    if (false) {
+        const possibleMoves = Object.keys(leafNode.RAVEWinCount);
+        const sortedPossibleMoves = possibleMoves.toSorted();
+        const sortedMoveListToCheck = moveListToCheck.toSorted();
+        let possibleMovesIndex = 0;
+        let moveListToCheckIndex = 0;
+        while (true) {
+            if (possibleMovesIndex > (possibleMoves.length - 1) || moveListToCheckIndex > (moveListToCheck.length - 1)) {
+                break;
+            }
+            if (sortedPossibleMoves[possibleMovesIndex] < sortedMoveListToCheck[moveListToCheckIndex]) {
+                possibleMovesIndex++;
+            }
+            else if (sortedPossibleMoves[possibleMovesIndex] > sortedMoveListToCheck[moveListToCheckIndex]) {
+                moveListToCheckIndex++;
+            }
+            else {
+                leafNode.RAVEWinCount[sortedPossibleMoves[possibleMovesIndex]] += winIncrement;
+                leafNode.RAVESimulationCount[sortedPossibleMoves[possibleMovesIndex]]++;
+                possibleMovesIndex++;
+                moveListToCheckIndex++;
+            }
+        }
+    }
+    else if (true) {
+        for (let possibleMove of Object.keys(leafNode.RAVEWinCount)) {
+            if (moveListToCheck.some(move => move.join(',') === possibleMove)) {
+                leafNode.RAVEWinCount[possibleMove] += winIncrement;
+                leafNode.RAVESimulationCount[possibleMove]++;
+            }
         }
     }
 
@@ -236,8 +289,9 @@ function backpropagate(leafNode, winIncrement, simulatedWinner, botRAVEMoveList,
     }
 }
 
-function executeRound(rootNode, board) {
-    const rootBoard = _.cloneDeep(board);
+function executeRound(rootNode, board, moveList) {
+    const rootBoard = new BoardTree(null, board.depth, 0, 0);
+    evaluateMovesOnBoardTree([], moveList, rootBoard)
     const leaf = selectAndExpand(rootNode, rootBoard);
     if (!leaf.isDead && (rootBoard.wonBy !== '' || getAvailableMoves(rootBoard).length === 0)) {
         leaf.isDead = true;
@@ -247,7 +301,7 @@ function executeRound(rootNode, board) {
     _LASTSIMULATE.length = 0
 }
 
-export function simulateRounds(board, currentPlayer, rootNode = null) {
+export function simulateRounds(board, currentPlayer, moveList, rootNode = null) {
     if (!rootNode) {
         rootNode = new MonteCarloTree(currentPlayer === 'X' ? 'O' : 'X', getAvailableMoves(board));
     }
@@ -261,7 +315,7 @@ export function simulateRounds(board, currentPlayer, rootNode = null) {
             //console.log("round: " + roundNum);
         }
         roundNum++;
-        executeRound(rootNode, board);
+        executeRound(rootNode, board, moveList);
     }
     const timeTaken = Date.now() - startTime;
     const scores = {};
@@ -273,21 +327,9 @@ export function simulateRounds(board, currentPlayer, rootNode = null) {
     return { moveScores: scores, moveWL: moveWL, timeTaken: timeTaken };
 }
 
-function applyDifficultyToMoveset(scores, difficulty) {
-    const scoreIndex = scores.length - 1;
-    const difficultyWeights = {
-        "easy": [Math.floor(scoreIndex * .1), scoreIndex],
-        "medium": [Math.floor(scoreIndex * .05), Math.floor(scores.length * .5)],
-        "hard": [0, Math.min(3, scoreIndex)],
-        "insane": [0, 1]
-    };  
-    const chosenPossibleMoves = scores.slice(difficultyWeights[difficulty][0], difficultyWeights[difficulty][1]);
-    return chosenPossibleMoves[Math.floor(chosenPossibleMoves.length * Math.random())][0]
-}
-
-export function getNextMove(board, currentPlayer, rootNode = null) {
+export function getNextMove(board, currentPlayer, moveList, rootNode = null) {
     configuration.formulaOptions = currentPlayer === "X" ? configuration.xSAEFormulaOptions : configuration.oSAEFormulaOptions;
-    const {moveScores, moveWL, timeTaken} = simulateRounds(board, currentPlayer, rootNode)
+    const {moveScores, moveWL, timeTaken} = simulateRounds(board, currentPlayer, moveList, rootNode)
     if (Object.keys(moveScores).length === 0) {
         return [];
     }

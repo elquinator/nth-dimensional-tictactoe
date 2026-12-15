@@ -11,17 +11,17 @@ export class BoardTree {
           return 0
         }
         this.children=[]
-        for (var child1=0;child1<3;child1++) {
-          var temp=[]
-          for (var child2=0;child2<3;child2++) {
+        for (let child1=0;child1<3;child1++) {
+          let temp=[]
+          for (let child2=0;child2<3;child2++) {
             temp.push(new BoardTree(this,depth-1,child1,child2))
           }
           this.children.push(temp)
         }
     }
     getFullRoute(move) {
-        var route=move
-        var current=this
+        let route=move
+        let current=this
         while (current.parent!=null) {
           route=[current.row,current.column].concat(route)
           current=current.parent
