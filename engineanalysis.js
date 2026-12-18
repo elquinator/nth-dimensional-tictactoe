@@ -1,4 +1,4 @@
-import { getNextMove } from "./montecarlotreesearch.js";
+import { configuration, getNextMove } from "./montecarlotreesearch.js";
 import { BoardTree, evaluateMoveOnBoardTree, getAvailableMoves } from "./util.js";
 import { parseArgs } from "node:util";
 import { configure, MonteCarloTree } from "./montecarlotreesearch.js";
@@ -41,25 +41,7 @@ function runGame(gameDepth) {
     return gameStats;
 }
 
-const mainOptions = {
-    betaConstant: 1,
-    //assume MC or RAVE is always true
-    xSAEFormulaOptions: {
-        useMC: true,
-        useExploration: true,
-        useRave: true
-    },
-    oSAEFormulaOptions: {
-        useMC: true,
-        useExploration: true,
-        useRave: true
-    },
-    thinkingDuration: 100,
-    thinkingRoundNumWeight: 1,
-    explorationParam: Math.sqrt(2)
-}
-
-function simulateGames(numGamesToPlay = 10, gameDepth = 1, gameOptions = mainOptions) {
+function simulateGames(numGamesToPlay = 10, gameDepth = 1, gameOptions = {}) {
     configure(gameOptions)
     const aggregateStats = {
         xWins: 0,
@@ -93,15 +75,76 @@ function simulateGames(numGamesToPlay = 10, gameDepth = 1, gameOptions = mainOpt
 
 const options = {
     numGamesToPlay: { type: 'string', short: 'n', default: '10' },
-    gameDepth: { type: 'string', short: 'd', default: '2' }
+    gameDepth: { type: 'string', short: 'd', default: '1' },
+    sweepAmount: { type: 'string', short: 'a', default: '3' }
 };
+
+function findLowestRoundNum(roundNum, gameDepth, numberOfGamesPerTest, expectedOutcome) {
+    let stats = expectedOutcome;
+    let increment = -1000;
+    while (increment < -250) {
+        while (stats.xWins === expectedOutcome.xWins && stats.draws === expectedOutcome.draws) {
+            roundNum += increment;
+            stats = simulateGames(numberOfGamesPerTest, gameDepth, { xSAEFormulaOptions: { ...configuration.xSAEFormulaOptions, roundNum: roundNum } });
+        }
+        roundNum -= increment;
+        increment = increment / 2; 
+    }
+    return roundNum;
+}
 
 function main() {
     const { values } = parseArgs({ args: process.argv.slice(2), options });
-    const aggregateStats = simulateGames(parseInt(values.numGamesToPlay), parseInt(values.gameDepth));
-    console.log(aggregateStats)
+    const allStats = []
+    const numberOfGamesPerTest = parseInt(values.numGamesToPlay);
+    const gameDepth = parseInt(values.gameDepth);
+    const sweepAmount = parseInt(values.sweepAmount);
+    const localConfig = {
+        betaConstant: configuration.xSAEFormulaOptions.betaConstant,
+        explorationConstant: configuration.xSAEFormulaOptions.explorationParam,
+        roundNum: configuration.xSAEFormulaOptions.roundNum,
+        useRave: configuration.xSAEFormulaOptions.useRave
+    }
+    const expectedOutcome = {
+        xWins: 0,
+        oWins: 0,
+        draws: numberOfGamesPerTest
+    }
+    const expectedOutcome2 = {
+        xWins: numberOfGamesPerTest,
+        oWins: 0,
+        draws: 0
+    }
+    let incrementOfTheConstantThatWeAreChanging = .1;
+    console.log('finding round num')
+    localConfig.roundNum = findLowestRoundNum(localConfig.roundNum, gameDepth, numberOfGamesPerTest, expectedOutcome);
+    for (let sweepNumber = 0; sweepNumber < sweepAmount; sweepNumber++) {
+        console.log("sweep number: " + sweepNumber)
+        for (const changingConstant of ['betaConstant', 'explorationConstant']) {
+            while (true) {
+                if (Math.abs(incrementOfTheConstantThatWeAreChanging) < .01) {
+                    break;
+                }
+                if (!allStats.length !== 0) {
+                    localConfig[changingConstant] += incrementOfTheConstantThatWeAreChanging;
+                }
+                const newStats = simulateGames(numberOfGamesPerTest, gameDepth, {
+                    xSAEFormulaOptions: {
+                        ...localConfig
+                    }
+                })
+                if (allStats.length !== 0 && (Math.abs(allStats[allStats.length - 1].xWins - expectedOutcome.xWins) < Math.abs(newStats.xWins - expectedOutcome.xWins) || Math.abs(allStats[allStats.length - 1].draws - expectedOutcome.draws) < Math.abs(newStats.draws - expectedOutcome.draws))) {
+                    localConfig[changingConstant] -= incrementOfTheConstantThatWeAreChanging;
+                    incrementOfTheConstantThatWeAreChanging = -(incrementOfTheConstantThatWeAreChanging / 2);
+                }
+                allStats.push(newStats);
+            }
+        }
+    }
+    for (const i of allStats) {
+        console.log(i)
+    }
+    console.log(localConfig)
 }
 
-//console.log(simulateGames(10,2))
-console.log(simulateGames(10,1))
-console.log()
+main()

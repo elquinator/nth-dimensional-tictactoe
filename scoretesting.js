@@ -1013,7 +1013,7 @@ function main() {
     const recommendedMoveList = []; 
     const moveWLs = [];
     for (let i = 0; i < 10; i++) {
-        const [recommendedMove,moveWL] = getNextMove(objectToBoard(D1BOARDBLANK), 'X', "insane")
+        const [recommendedMove,moveWL] = getNextMove(objectToBoard(D1BOARD), 'X', [])
         recommendedMoveList.push(recommendedMove)
         moveWLs.push(moveWL)
         //console.log(recommendedMove)

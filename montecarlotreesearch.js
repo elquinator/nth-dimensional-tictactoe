@@ -1,30 +1,32 @@
-import _ from "lodash";
 import { BoardTree, evaluateMoveOnBoardTree, evaluateMovesOnBoardTree, getAvailableMoves } from "./util.js";
 import { DEBUGMODE } from "./constants.js";
-import { start } from "node:repl";
 import { memoize } from 'micro-memoize';
 
 const THINKINGDURATION = 100; // in seconds
-const THINKINGROUNDNUMWEIGHT = 1;
+const ROUNDNUM = 6000;
 const EXPLORATIONPARAM = Math.sqrt(2);
 const BETACONSTANT = 1;
-const configuration = {
-    betaConstant: BETACONSTANT,
+export const configuration = {
     //assume MC or RAVE is always true
     xSAEFormulaOptions: {
         useMC: true,
         useExploration: true,
-        useRave: true
+        useRave: true,
+        betaConstant: BETACONSTANT,
+        thinkingDuration: THINKINGDURATION,
+        roundNum: ROUNDNUM,
+        explorationParam: EXPLORATIONPARAM
     },
     oSAEFormulaOptions: {
         useMC: true,
         useExploration: true,
-        useRave: true
+        useRave: true,
+        betaConstant: BETACONSTANT,
+        thinkingDuration: THINKINGDURATION,
+        roundNum: ROUNDNUM,
+        explorationParam: EXPLORATIONPARAM
     },
-    formulaOptions: null,
-    thinkingDuration: THINKINGDURATION,
-    thinkingRoundNumWeight: THINKINGROUNDNUMWEIGHT,
-    explorationParam: EXPLORATIONPARAM
+    formulaOptions: null
 }
 export function configure(options) {
     //console.log(configuration, options)
@@ -108,7 +110,7 @@ const beta = (MCSims, RAVESims) => {
     else if (configuration.formulaOptions.useRave && !configuration.formulaOptions.useMC) {
         return 1;
     }
-    return (MCSims === 0 || RAVESims === 0 ? .5 : (RAVESims) / (MCSims + RAVESims + (4 * Math.pow(configuration.betaConstant, 2) * MCSims * RAVESims)))
+    return (MCSims === 0 || RAVESims === 0 ? .5 : (RAVESims) / (MCSims + RAVESims + (4 * Math.pow(configuration.formulaOptions.betaConstant, 2) * MCSims * RAVESims)))
 }
 
 const multiply = (a, b) => { return a === 0 || b === 0 ? 0 : a * b }
@@ -120,7 +122,7 @@ const RAVEScore = (RAVEWinCount, RAVESimulationCount) => { return (RAVESimulatio
 const explorationTerm = (simulationCount, parentSimulationCount, depth) => {
     return (
         simulationCount === 0 ? Infinity : Math.pow(1, depth)
-            * (configuration.explorationParam
+            * (configuration.formulaOptions.explorationParam
             * Math.sqrt(Math.log(parentSimulationCount) / simulationCount)))
 }
 
@@ -308,7 +310,7 @@ export function simulateRounds(board, currentPlayer, moveList, rootNode = null) 
     const startTime = Date.now()
     let roundNum = 0;
     while (true) {
-        if (Math.floor(Date.now() / 1000) - Math.floor(startTime / 1000) > configuration.thinkingDuration ||  rootNode.simulationCount > configuration.thinkingRoundNumWeight * 2000 * Math.pow(9, board.depth-1)) { 
+        if (Math.floor(Date.now() / 1000) - Math.floor(startTime / 1000) > configuration.formulaOptions.thinkingDuration ||  rootNode.simulationCount > configuration.formulaOptions.roundNum) { 
             break;
         }
         if (true && roundNum % 1000 === 0) {
