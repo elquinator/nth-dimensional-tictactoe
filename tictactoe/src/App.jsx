@@ -7,17 +7,37 @@ import { EndGameScreen, GameActiveScreen, RuleSelectionScreen, TitleScreen, Wait
 import { AnalysisMode } from './AnalysisMode';
 
 const DEFAULT_DIM = 1;
+const INITIALGAMESTATE = {
+  moveList: [],
+  boardTree: new BoardTree(null,DEFAULT_DIM,0,0),
+  winDepth: 0,
+  gameStarted: false,
+  gameEnded: false,
+  gameWinner: '',
+  username: 'unnamedLoser',
+  gameId: '',
+  playerIdentifier: '-',
+  botDifficulty: 'medium',
+  playerNames: [],
+  gameDimension: DEFAULT_DIM,
+  spectatorStatus: false,
+  gamemodeSelected: '',
+  isGameCreated: false,
+  isUndoEnabled: false,
+  analysisModeToken: '',
+  analysisMode: false,
+  botPlayingAs: 'X',
+  botRoundAllotment: 6000
+}
+
 export const StateContext = createContext({
-  moveList: [], currentPlayer: 'X', boardTree: new BoardTree(null, DEFAULT_DIM, 0, 0),
-  winDepth: 0, gameStarted: false, username: '', gameId: '', playerIdentifier: '', playerNames: []
+  gameState: INITIALGAMESTATE
 })
 
 let pauseFetches = false
 
 export function Game() {
-  const { boardTree, gameId, username, setPlayerNames, playerNames, setGameStarted, moveList,
-    currentPlayer, setBoardTree, gameStarted, playerIdentifier, pathUrl, updateBoardTree,
-    setGameDimension, gameEnded, gamemodeSelected, isGameCreated, analysisMode } = useContext(StateContext);
+  const { gameState, setStateVariable, pathUrl, currentPlayer, updateBoardTree } = useContext(StateContext);
   
   useEffect(() => {
     const moveInterval = setInterval(async () => {
@@ -25,19 +45,19 @@ export function Game() {
         return;
       }
       //set necessary info for game after start
-      if (username !== '' && gameId !== '') {
+      if (gameState.username !== '' && gameState.gameId !== '') {
         const response = await fetch(pathUrl, { method: "GET" });
         const jsonResponse = await response.json();
         const respMoveList = jsonResponse.moveList;
-        if (!gameStarted) {
+        if (!gameState.gameStarted) {
           const newBoardTree = _.cloneDeep(new BoardTree(null, jsonResponse.gameDimension, 0, 0));
-          setPlayerNames([jsonResponse.playerX, jsonResponse.playerO]);
-          setGameStarted(jsonResponse.gameStarted);
-          setGameDimension(jsonResponse.gameDimension);
-          setBoardTree(newBoardTree);
+          setStateVariable("playerNames", [jsonResponse.playerX, jsonResponse.playerO]);
+          setStateVariable("gameStarted", jsonResponse.gameStarted);
+          setStateVariable("gameDimension", jsonResponse.gameDimension);
+          setStateVariable("boardTree", newBoardTree);
           updateBoardTree(respMoveList, newBoardTree);
         }
-        else if (jsonResponse.playerWhoRequestedUndo === playerNames[playerIdentifier === 'X' ? 1 : 0]) {
+        else if (jsonResponse.playerWhoRequestedUndo === gameState.playerNames[gameState.playerIdentifier === 'X' ? 1 : 0]) {
           pauseFetches = true;
           const undoConfirm = window.confirm(`${jsonResponse.playerWhoRequestedUndo} has requested an undo. Would you like to accept it?`)
           await fetch(pathUrl, {
@@ -47,28 +67,28 @@ export function Game() {
             },
             body: JSON.stringify({
               action: 'undoMove',
-              playerWhoRequestedUndo: undoConfirm ? `${playerNames[playerIdentifier === 'X' ? 0 : 1]}` : ''
+              playerWhoRequestedUndo: undoConfirm ? `${gameState.playerNames[gameState.playerIdentifier === 'X' ? 0 : 1]}` : ''
             })
           })
           pauseFetches = false;
         }
-        else if (respMoveList.length !== moveList.length) {
+        else if (respMoveList.length !== gameState.moveList.length) {
           console.log("cheacking move lists")
-          console.log(moveList)
+          console.log(gameState.moveList)
           console.log(respMoveList)
-          updateBoardTree(respMoveList, boardTree);
+          updateBoardTree(respMoveList, gameState.boardTree);
         }
       }
     }, 1000);
     return () => {
       clearInterval(moveInterval);
     }
-  }, [gameStarted, moveList, username, gameId, setGameStarted, pauseFetches]);
+  }, [gameState.gameStarted, gameState.moveList, gameState.username, gameState.gameId, pauseFetches]);
 
 
   const handleMove = useCallback((treeNode, row, column) => {
     // if our turn (x on even, o on odd)
-    if (playerIdentifier == currentPlayer) {
+    if (gameState.playerIdentifier === currentPlayer) {
         handleMoveImpl(treeNode, row, column);
     } else {
         //alert("it's not your turn")
@@ -78,7 +98,7 @@ export function Game() {
 
   const handleMoveImpl = useCallback(async (treeNode, row, column) => {
     //treeNode is always the parent board of the move played, not the move itself
-    if (treeNode.children[row][column].wonBy != '') {
+    if (treeNode.children[row][column].wonBy !== '') {
       //alert("brotjer its takenm do you have eyeys");
       return;
     }
@@ -89,8 +109,8 @@ export function Game() {
     //valid move
     //treeNode.children[row][column].wonBy = currentPlayer;
     const newMove = treeNode.getFullRoute([row, column]);
-    const newMoveList = [...moveList, newMove];
-    updateBoardTree(newMoveList, boardTree);
+    const newMoveList = [...gameState.moveList, newMove];
+    updateBoardTree(newMoveList, gameState.boardTree);
     const response = await fetch(pathUrl, {
       method: "PUT",
       headers: {
@@ -109,82 +129,68 @@ export function Game() {
 
       // undo move
       newMoveList.pop()
-      updateBoardTree(newMoveList, boardTree);
+      updateBoardTree(newMoveList, gameState.boardTree);
       alert("cheating is not acceptable.")
       return;
     }
-  },[currentPlayer, boardTree, PLAYERS, moveList, gameId]);
+  },[currentPlayer, gameState.boardTree, PLAYERS, gameState.moveList, gameState.gameId]);
 
   return (
     <div className="App" style={{ position: "relative", fontFamily: "monospace" }}>
       <>
-        {analysisMode && <AnalysisMode/>}
+        {gameState.analysisMode && <AnalysisMode/>}
 
-        {gameEnded && (<EndGameScreen/>)}
-        {!gameStarted && (gamemodeSelected === '') && !isGameCreated && !analysisMode && (<TitleScreen />)}
-        {!gameStarted && (gamemodeSelected !== '') && !isGameCreated && (<RuleSelectionScreen/>)}
-        {!gameStarted && (gamemodeSelected !== '') && isGameCreated && (<WaitingForPlayerScreen/>)}
-        {gameStarted && (<GameActiveScreen handleMove={handleMove} />)}
+        {gameState.gameEnded && (<EndGameScreen/>)}
+        {!gameState.gameStarted && (gameState.gamemodeSelected === '') && !gameState.isGameCreated && !gameState.analysisMode && (<TitleScreen />)}
+        {!gameState.gameStarted && (gameState.gamemodeSelected !== '') && !gameState.isGameCreated && (<RuleSelectionScreen/>)}
+        {!gameState.gameStarted && (gameState.gamemodeSelected !== '') && gameState.isGameCreated && (<WaitingForPlayerScreen/>)}
+        {gameState.gameStarted && (<GameActiveScreen handleMove={handleMove} />)}
       </>
     </div>
   );
 }
 
 export function StateProvider({ children }) {
-  const [moveList, setMoveList] = useState([]);
-  const [boardTree, setBoardTree] = useState(new BoardTree(null,DEFAULT_DIM,0,0));
-  const [winDepth, setWinDepth] = useState(0);
-  const [gameStarted, setGameStarted] = useState(false);
-  const [gameEnded, setGameEnded] = useState(false);
-  const [gameWinner, setGameWinner] = useState('');
-  const [username, setUsername] = useState('unnamedLoser');
-  const [gameId, setGameId] = useState('');
-  const [playerIdentifier, setPlayerIdentifier] = useState('-');
-  const [botDifficulty, setBotDifficulty] = useState('medium');
-  const [playerNames, setPlayerNames] = useState([]);
-  const [gameDimension, setGameDimension] = useState(DEFAULT_DIM);
-  const [spectatorStatus, setSpectatorStatus] = useState(false);
-  const [gamemodeSelected, setGamemodeSelected] = useState('');
-  const [isGameCreated, setIsGameCreated] = useState(false);
-  const [isUndoEnabled, setIsUndoEnabled] = useState(false);
-  const [ analysisModeToken, setAnalysisModeToken ] = useState('');
-  const [analysisMode, setAnalysisMode] = useState(false);
-  const [botPlayingAs, setBotPlayingAs] = useState('X');
-  const [botRoundAllotment, setBotRoundAllotment] = useState(6000);
+  const [gameState, setGameState] = useState(INITIALGAMESTATE);
+  const resetGameState = () => {
+    setGameState(INITIALGAMESTATE);
+  };
+  const setStateVariable = (key, value) => {
+    setGameState(untouched => ({
+      ...untouched,
+      [key]: value
+    }));
+  };
   const pathUrl = useMemo(() => {
-    return HOSTURL + '/' + gameId
-  }, [gameId]);
+    return HOSTURL + '/' + gameState.gameId
+  }, [gameState.gameId]);
   const currentPlayer = useMemo(() => {
-    return (PLAYERS[moveList.length%2])
-  }, [moveList])
+    return (PLAYERS[gameState.moveList.length%2])
+  }, [gameState.moveList])
   // ill be real i have no idea what is going on atp
   // please help
   const updateBoardTree = useCallback((respMoveList, boardTree) => {
-    if (moveList.length > respMoveList.length) {
+    if (gameState.moveList.length > respMoveList.length) {
       console.log("resetting move list")
-      const wipedTree = new BoardTree(null, gameDimension, 0, 0);
-      boardTree = evaluateMovesOnBoardTree([], respMoveList, wipedTree);
+      const wipedTree = new BoardTree(null, gameState.gameDimension, 0, 0);
+      gameState.boardTree = evaluateMovesOnBoardTree([], respMoveList, wipedTree);
     }
     else {
-      boardTree = evaluateMovesOnBoardTree(moveList, respMoveList, boardTree);
+      gameState.boardTree = evaluateMovesOnBoardTree(gameState.moveList, respMoveList, gameState.boardTree);
     }
-    if (boardTree.wonBy !== '' || getAvailableMoves(boardTree).length === 0) {
-      setGameEnded(true);
-      setGameWinner(boardTree.wonBy !== '' ? boardTree.wonBy : '-');
+    if (gameState.boardTree.wonBy !== '' || getAvailableMoves(gameState.boardTree).length === 0) {
+      setStateVariable("gameEnded", true);
+      setStateVariable("gameWinner", gameState.boardTree.wonBy !== '' ? gameState.boardTree.wonBy : '-');
     }
     console.log('stti222222ng movelist')
-    setMoveList(respMoveList);
-    setBoardTree(_.cloneDeep(boardTree));
+    setStateVariable("moveList", respMoveList);
+    setStateVariable("boardTree", _.cloneDeep(gameState.boardTree));
     return 0;
-  }, [moveList])
+  }, [gameState.moveList])
 
   return (
     <StateContext.Provider value={{
-      moveList, currentPlayer, boardTree, winDepth, gameStarted, username, gameId, playerIdentifier, playerNames, gameDimension, pathUrl, spectatorStatus, gameEnded,
-      gameWinner, pauseFetches, gamemodeSelected, isGameCreated, botDifficulty, isUndoEnabled, analysisMode, analysisModeToken, botPlayingAs, botRoundAllotment,
-      setMoveList, setBoardTree, setWinDepth, setGameStarted, setUsername, setGameId, setPlayerIdentifier, setPlayerNames, setGameDimension,
-      updateBoardTree, setSpectatorStatus, setGamemodeSelected, setIsGameCreated, setBotDifficulty, setIsUndoEnabled, setAnalysisMode, setAnalysisModeToken, setBotPlayingAs,
-      setBotRoundAllotment
+      gameState, setStateVariable, resetGameState, pathUrl, currentPlayer, updateBoardTree
     }}>
       {children}
     </StateContext.Provider>

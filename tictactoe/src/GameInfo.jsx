@@ -2,7 +2,7 @@ import { useContext } from "react"
 import { StateContext } from "./App"
 
 export function GameInfo() {
-    const {gameId, playerNames, dimension} = useContext(StateContext)
+    const { gameState } = useContext(StateContext)
     return (
         <div style={{
             position: "relative",
@@ -12,13 +12,13 @@ export function GameInfo() {
             <p style={{
                 fontSize: "25px"
             }}>
-                dimension: {dimension}<br />
+                dimension: {gameState.dimension}<br />
                 vsync: ON<br />
                 fps: 165<br/>
                 ping: 25ms<br />
-                {playerNames[0]}: X<br/>
-                {playerNames[1]}: O<br/>
-                ID: {gameId}
+                {gameState.playerNames[0]}: X<br/>
+                {gameState.playerNames[1]}: O<br/>
+                ID: {gameState.gameId}
             </p>
         </div>
     )

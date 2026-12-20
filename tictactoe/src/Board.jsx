@@ -9,7 +9,7 @@ const IMAGES = {
 }
 
 export default function Board(props) {
-    const { gameDimension, winDepth, playerIdentifier, currentPlayer, moveList } = useContext(StateContext)
+    const { gameState, currentPlayer } = useContext(StateContext)
     const rows=[0,1,2];
     const columns=[0,1,2];
     const letters=['A','B','C']
@@ -17,14 +17,14 @@ export default function Board(props) {
     return (
         <div id={"board-" + props.depth + "-" + props.row + "-" + props.column } style={{
             padding: `${(props.depth+1)*15}px`,
-            border: (boardActiveFlag && currentPlayer === playerIdentifier) ? "1px solid green" : "",
-            backgroundColor: (boardActiveFlag && currentPlayer === playerIdentifier) ? "green" : "#ddd",
+            border: (boardActiveFlag && currentPlayer === gameState.playerIdentifier) ? "1px solid green" : "",
+            backgroundColor: (boardActiveFlag && currentPlayer === gameState.playerIdentifier) ? "green" : "#ddd",
             position: "relative"
         }}>
             <table>
                 {rows.map((row) => (
                     <tr>
-                        {props.depth == gameDimension ? <h1 style={{ display: "table-cell", height:"100%", verticalAlign: "middle", color:"rgb(134, 0, 0)"}}>{letters[row]}</h1>:''}
+                        {props.depth == gameState.gameDimension ? <h1 style={{ display: "table-cell", height:"100%", verticalAlign: "middle", color:"rgb(134, 0, 0)"}}>{letters[row]}</h1>:''}
                         {columns.map((column)=>(
                             <td id={"cell-" + "-" + props.depth + "-" + props.row + "-" + props.column + "-" + row + "-" + column} style={{
                                 borderBottom: row<2? `${props.depth*3+1}px solid black`:'',
@@ -36,7 +36,7 @@ export default function Board(props) {
                                 {props.depth>1 && (
                                     <>
                                         <Board depth={props.depth-1} row={row} column={column} handleMove={props.handleMove}
-                                         treeNode={props.treeNode.children[row][column]} winDepth={winDepth}
+                                         treeNode={props.treeNode.children[row][column]} winDepth={gameState.winDepth}
                                          style= {{position: "absolute"}} />
                                         {props.depth>0 && (<div style={{
                                             width: "100%",
@@ -63,7 +63,7 @@ export default function Board(props) {
                                         border: 0,
                                         margin: "2px",
                                         fontSize: "30px",
-                                        backgroundColor: moveList.length > 0 && currentPlayer === playerIdentifier && (moveList[moveList.length-1].join('-') === props.treeNode.getFullRoute([row, column]).join('-')) ? "rgb(252, 252, 135)" : ""
+                                        backgroundColor: gameState.moveList.length > 0 && currentPlayer === gameState.playerIdentifier && (gameState.moveList[gameState.moveList.length-1].join('-') === props.treeNode.getFullRoute([row, column]).join('-')) ? "rgb(252, 252, 135)" : ""
                                         }} disabled={!props.treeNode.children[row][column].isActive}>
                                         {props.treeNode.children[row][column].wonBy}
                                     </button>
@@ -72,7 +72,7 @@ export default function Board(props) {
                         ))}
                     </tr>
                 ))}
-                {props.depth === gameDimension &&( <tr>
+                {props.depth === gameState.gameDimension &&( <tr>
                     <td/>
                     {columns.map((column) => (
                         <td style={{

@@ -6,7 +6,7 @@ import _ from "lodash";
 
 
 export function MainMenu() {
-    const { setGamemodeSelected, setAnalysisMode } = useContext(StateContext)
+    const { setStateVariable } = useContext(StateContext)
 
 
     return (
@@ -33,14 +33,14 @@ export function MainMenu() {
                 width:"100%",
                 alignContent: "center",
               }}>
-                <button onClick={setGamemodeSelected.bind(this, 'createGame')} style={{
+                <button onClick={setStateVariable.bind(this,  "gamemodeSelected",  'createGame')} style={{
                     width: "250px",
                     height: "50px",
                     fontSize: "20px"
                 }}>
                     create game
                 </button>
-                <button onClick={setGamemodeSelected.bind(this, 'joinGame')} style={{
+                <button onClick={setStateVariable.bind(this,  "gamemodeSelected",  'joinGame')} style={{
                     width: "250px",
                     height: "50px",
                     fontSize: "20px"
@@ -49,7 +49,7 @@ export function MainMenu() {
                 </button>
             </div>
             <div>
-                <button onClick={setGamemodeSelected.bind(this, 'botGame')} style={{
+                <button onClick={setStateVariable.bind(this,  "gamemodeSelected",  'botGame')} style={{
                     width: "250px",
                     height: "50px",
                     fontSize: "20px"
@@ -58,7 +58,7 @@ export function MainMenu() {
                 </button>
             </div>
             <div>
-                <button onClick={setAnalysisMode.bind(this, true)}>
+                <button onClick={setStateVariable.bind(this, "analysisMode", true)}>
                     analysis
                 </button>
             </div>
@@ -67,7 +67,7 @@ export function MainMenu() {
 }
 
 export default function Moves() {
-    const { moveList, pathUrl, username, spectatorStatus, isUndoEnabled } = useContext(StateContext);
+    const { gameState, pathUrl } = useContext(StateContext);
     const letters = ['A', 'B', 'C'];
     const undoMove = () => {
         fetch(pathUrl, {
@@ -77,7 +77,7 @@ export default function Moves() {
             },
             body: JSON.stringify({
                 action: 'undoMove',
-                playerWhoRequestedUndo: username
+                playerWhoRequestedUndo: gameState.username
             })
         })
     }
@@ -110,7 +110,7 @@ export default function Moves() {
             fontFamily:"monospace"
         }}>
             <ol>
-                {moveList.map((move) =>
+                {gameState.moveList.map((move) =>
                 <li key={move} style={{
                     color:"white"
                 }}>{move.map((coord,index) =>
@@ -118,8 +118,8 @@ export default function Moves() {
                     )}</li>
                 )}
             </ol>
-            {!spectatorStatus && (<div>
-                {isUndoEnabled && (<button onClick={undoMove}>
+            {!gameState.spectatorStatus && (<div>
+                {gameState.isUndoEnabled && (<button onClick={undoMove}>
                     Request Undo Move
                 </button>)}
                 {DEBUGMODE && (<button onClick={doMoves}>

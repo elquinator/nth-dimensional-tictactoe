@@ -7,13 +7,13 @@ import { HOSTURL } from "./constants";
 import { evaluateMoveOnBoardTree } from "./util";
 
 function TokenSelector() {
-    const { analysisModeToken, setAnalysisModeToken, botPlayingAs, setBotPlayingAs } = useContext(StateContext);
+    const { gameState, setStateVariable } = useContext(StateContext);
     const handleButtonChange = (event) => {
         if (event.target.name === "player") {
-            setAnalysisModeToken(event.target.value);
+            setStateVariable("analysisModeToken", (event.target.value));
         }
         else {
-            setBotPlayingAs(event.target.value);
+            setStateVariable("botPlayingAs", event.target.value);
         }
     }
     const buttonStyle = {
@@ -32,7 +32,7 @@ function TokenSelector() {
                     type="radio" 
                     name="player" 
                     value="X" 
-                    checked={analysisModeToken === 'X'} 
+                    checked={gameState.analysisModeToken === 'X'} 
                     onChange={handleButtonChange}
                     style={buttonStyle}
                 /> X
@@ -42,7 +42,7 @@ function TokenSelector() {
                     type="radio"
                     name="player"
                     value="O"
-                    checked={analysisModeToken === 'O'}
+                    checked={gameState.analysisModeToken === 'O'}
                     onChange={handleButtonChange}
                     style={buttonStyle}     
                 /> O
@@ -52,7 +52,7 @@ function TokenSelector() {
                     type="radio" 
                     name="player" 
                     value="" 
-                    checked={analysisModeToken === ''} 
+                    checked={gameState.analysisModeToken === ''} 
                     onChange={handleButtonChange}
                     style={buttonStyle}
                 /> blank
@@ -63,7 +63,7 @@ function TokenSelector() {
                     type="radio" 
                     name="bot" 
                     value="X" 
-                    checked={botPlayingAs === 'X'} 
+                    checked={gameState.botPlayingAs === 'X'} 
                     onChange={handleButtonChange}
                     style={buttonStyle}
                 /> X
@@ -73,7 +73,7 @@ function TokenSelector() {
                     type="radio"
                     name="bot"
                     value="O"
-                    checked={botPlayingAs === 'O'}
+                    checked={gameState.botPlayingAs === 'O'}
                     onChange={handleButtonChange}
                     style={buttonStyle}     
                 /> O
@@ -108,21 +108,21 @@ function boardToObject(board) {
 }
 
 export function AnalysisMode() {
-    const { analysisModeToken, setAnalysisMode, gameDimension, boardTree, setBoardTree, botPlayingAs } = useContext(StateContext);
+    const { gameState, setStateVariable } = useContext(StateContext);
     const [scores, setScores] = useState({});
 
     const updateBoardTree = useCallback((analysisModeToken, move, boardTree) => {
-        boardTree = evaluateMoveOnBoardTree(analysisModeToken, move, boardTree);
-        setBoardTree(_.cloneDeep(boardTree));
+        gameState.boardTree = evaluateMoveOnBoardTree(analysisModeToken, move, boardTree);
+        setStateVariable("boardTree", _.cloneDeep(boardTree));
         return 0;
     }, [])
 
     const handleMove = useCallback((treeNode, row, column) => {
         const newMove = treeNode.getFullRoute([row, column]);
-//        const newMoveList = [...moveList, newMove];
-//        setMoveList(newMoveList);
-        updateBoardTree(analysisModeToken, newMove, boardTree);
-    }, [boardTree, analysisModeToken]);
+//        const newMoveList = [...gameState.moveList, newMove];
+//        setStateVariable("moveList",newMoveList);
+        updateBoardTree(gameState.analysisModeToken, newMove, gameState.boardTree);
+    }, [gameState.boardTree, gameState.analysisModeToken]);
 
     const analyzePosition = useCallback(async () => {
         const response = await fetch(`${HOSTURL}/analyze`, {
@@ -131,13 +131,13 @@ export function AnalysisMode() {
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-                board: boardToObject(boardTree),
-                botPlayingAs: botPlayingAs
+                board: boardToObject(gameState.boardTree),
+                botPlayingAs: gameState.botPlayingAs
             })
         })
         const jsonResponse = await response.json()
         setScores(jsonResponse.moveWL) //.moveScores or moveWL
-    }, [gameDimension, boardTree, botPlayingAs])
+    }, [gameState.gameDimension, gameState.boardTree, gameState.botPlayingAs])
 
     return (
         <div>
@@ -155,11 +155,11 @@ export function AnalysisMode() {
                     </div>
                 )) }
             </div>
-            <Board depth={gameDimension} row={0} column={0} handleMove={handleMove} treeNode={boardTree} />
+            <Board depth={gameState.gameDimension} row={0} column={0} handleMove={handleMove} treeNode={gameState.boardTree} />
             <button onClick={analyzePosition}>
                 submit board for analysis
             </button>
-            <button onClick={setAnalysisMode.bind(this, false)}>
+            <button onClick={setStateVariable.bind(this, "analysisMode", false)}>
                 back
             </button>
         </div>

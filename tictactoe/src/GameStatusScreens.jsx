@@ -8,7 +8,7 @@ import { BoardTree } from "./util";
 import _ from "lodash"
 
 export function EndGameScreen() {
-    const { gameWinner, playerIdentifier } = useContext(StateContext);
+    const { gameState, resetGameState } = useContext(StateContext);
     return (
         <div style={{
             position: "fixed",
@@ -26,16 +26,22 @@ export function EndGameScreen() {
             }}>
                 <h1
                     style={{
-                        color: `${gameWinner === '-' ? 'grey' : gameWinner === playerIdentifier ? 'green' : '#940000'}`,
+                        color: `${gameState.gameWinner === '-' ? 'grey' : gameState.gameWinner === gameState.playerIdentifier ? 'green' : '#940000'}`,
                         textShadow: "3px 4px 1px #120000",
                         fontSize: "4em"
                     }}
                 >
-                    {gameWinner === '-' ? 'Draw!' : gameWinner === playerIdentifier ? 'You Won!' : 'You Lost!'}
+                    {gameState.gameWinner === '-' ? 'Draw!' : gameState.gameWinner === gameState.playerIdentifier ? 'You Won!' : 'You Lost!'}
                 </h1>
                 <p1>
-                    {gameWinner === '-' ? 'All that time for nothing' : `${gameWinner} Won`}
+                    {gameState.gameWinner === '-' ? 'All that time for nothing' : `${gameState.gameWinner} Won`}
                 </p1>
+                <br/>
+                <button onClick={resetGameState} style={{
+                    marginTop: "50px"
+                }}>
+                    Main Menu
+                </button>
             </div>
         </div>
     )
@@ -48,35 +54,42 @@ export function TitleScreen() {
 }
 
 export function WaitingForPlayerScreen() {
-    const { playerIdentifier, username, gameId } = useContext(StateContext);
+    const { gameState } = useContext(StateContext);
     return (
         <div style={{
             width:"100%",
             alignContent: "center"
         }}>
-        <h1>username: {username}</h1>
-        <h1>player: {playerIdentifier}</h1>
+        <h1>gameState.username: {gameState.username}</h1>
+        <h1>player: {gameState.playerIdentifier}</h1>
         <h2>waiting for another player...</h2>
-        <p1>gameID: {gameId}</p1>
+        <p1>gameID: {gameState.gameId}</p1>
         </div>
     )
 }
 
 export function GameActiveScreen(props) {
-    const { gameDimension, boardTree, currentPlayer, playerNames, playerIdentifier, gameWinner, spectatorStatus  } = useContext(StateContext);
+    const { gameState, currentPlayer, resetGameState } = useContext(StateContext);
     return (
         <>
-            {!spectatorStatus ? (
+            <button onClick={resetGameState} style={{
+                position: "absolute",
+                top: 5,
+                left: 0,
+            }}>
+                Quit Game
+            </button>
+            {!gameState.spectatorStatus ? (
                 <div style={{
                     backgroundColor: "#ddd"
                 }}>
-                {gameWinner === '' ? (
+                {gameState.gameWinner === '' ? (
                     <h1>
-                        {`${playerNames[PLAYERS.indexOf(currentPlayer)]}'s`} turn ({playerIdentifier === currentPlayer ? "make a move" : "waiting for move from other guy"})
+                        {`${gameState.playerNames[PLAYERS.indexOf(currentPlayer)]}'s`} turn ({gameState.playerIdentifier === currentPlayer ? "make a move" : "waiting for move from other guy"})
                     </h1>)
                     : (
                     <h1>
-                        {gameWinner === '-' ? 'at least you didnt lose' : gameWinner === playerIdentifier ? "congratulations" : "better luck next time"}
+                        {gameState.gameWinner === '-' ? 'at least you didnt lose' : gameState.gameWinner === gameState.playerIdentifier ? "congratulations" : "better luck next time"}
                     </h1>)}
                 </div>) :
                 //spectator's view
@@ -84,7 +97,7 @@ export function GameActiveScreen(props) {
                     backgroundColor: "#ddd"
                 }}>
                     <h1>
-                        Spectating {`${playerNames[0]} and `}{`${playerNames[1]}'s game:`} {`it is ${playerNames[PLAYERS.indexOf(currentPlayer)]}'s`} turn
+                        Spectating {`${gameState.playerNames[0]} and `}{`${gameState.playerNames[1]}'s game:`} {`it is ${gameState.playerNames[PLAYERS.indexOf(currentPlayer)]}'s`} turn
                     </h1>
                 </div>)
             }
@@ -92,8 +105,8 @@ export function GameActiveScreen(props) {
                 display:"flex"
             }}>
                 <Moves/>
-                {!spectatorStatus && (<GameInfo/>)}
-                <Board depth={gameDimension} row={0} column={0} handleMove={props.handleMove} treeNode={boardTree} />
+                {!gameState.spectatorStatus && (<GameInfo/>)}
+                <Board depth={gameState.gameDimension} row={0} column={0} handleMove={props.handleMove} treeNode={gameState.boardTree} />
             </div>
         </>
     )
@@ -116,31 +129,31 @@ function PlayerInfo() {
     )
 }
 
-function updateDimension(dimension, setGameDimension, setBoardTree) {
-    setGameDimension(dimension)
-    setBoardTree(new BoardTree(null, dimension, 0, 0))
+function updateDimension(dimension, setStateVariable) {
+    setStateVariable("gameDimension", dimension)
+    setStateVariable("boardTree", new BoardTree(null, dimension, 0, 0))
 }
 
 export function GetDimension() {
-    const { gameDimension, setGameDimension, setBoardTree } = useContext(StateContext);
+    const { gameState, setStateVariable } = useContext(StateContext);
     return (
         <div>
             <label>
                 dimension: 
             </label>
-            <input type='number' id='gameDimension' value={gameDimension} onChange={(event) => {updateDimension(event.target.value, setGameDimension, setBoardTree)}} min='1' max='6' placeholder="#" required/>
+            <input type='number' id="gameDimension" value={gameState.gameDimension} onChange={(event) => {updateDimension(event.target.value, setStateVariable)}} min='1' max='6' placeholder="#" required/>
         </div>
     )
 }
 
 function GetUserName() {
-    const { setUsername } = useContext(StateContext);
+    const { setStateVariable } = useContext(StateContext);
     return (
         <div>
             <label>
-                username:                              
+                username:
             </label>
-            <input type='text' id='username' onChange={(event) => setUsername(event.target.value)} placeholder="username"/>
+            <input type='text' id="username" onChange={(event) => setStateVariable("username", event.target.value)} placeholder="username"/>
         </div>
     )
 }
@@ -157,9 +170,10 @@ function GetGameId() {
 }
 
 function PlayerSelect() {
-    const { playerIdentifier, setPlayerIdentifier } = useContext(StateContext);
+    const { gameState, setStateVariable } = useContext(StateContext);
     const handleButtonChange = (event) => {
-        setPlayerIdentifier(event.target.value);
+        setStateVariable("playerIdentifier", event.target.value);
+        console.log(gameState.playerIdentifier);
     }
     return (
         <div>
@@ -169,7 +183,7 @@ function PlayerSelect() {
                     type="radio" 
                     name="player" 
                     value="X" 
-                    checked={playerIdentifier === 'X'} 
+                    checked={gameState.playerIdentifier === 'X'} 
                     onChange={handleButtonChange}
                     style={buttonStyle}
                 /> X
@@ -179,7 +193,7 @@ function PlayerSelect() {
                     type="radio"
                     name="player"
                     value="O"
-                    checked={playerIdentifier === 'O'}
+                    checked={gameState.playerIdentifier === 'O'}
                     onChange={handleButtonChange}
                     style={buttonStyle}     
                 /> O
@@ -189,7 +203,7 @@ function PlayerSelect() {
                     type="radio" 
                     name="player" 
                     value="-" 
-                    checked={playerIdentifier === '-'} 
+                    checked={gameState.playerIdentifier === '-'} 
                     onChange={handleButtonChange}
                     style={buttonStyle}
                 /> random
@@ -199,9 +213,9 @@ function PlayerSelect() {
 }
 
 function DifficultySelect() {
-    const { botDifficulty, setBotDifficulty } = useContext(StateContext)
+    const { gameState, setStateVariable } = useContext(StateContext);
     const handleButtonChange = (event) => {
-        setBotDifficulty(event.target.value);
+        setStateVariable("botDifficulty", event.target.value);
     }
     return (
         <div>
@@ -211,7 +225,7 @@ function DifficultySelect() {
                     type="radio" 
                     name="botDifficulty" 
                     value="easy" 
-                    checked={botDifficulty === 'easy'} 
+                    checked={gameState.botDifficulty === 'easy'} 
                     onChange={handleButtonChange}
                     style={buttonStyle}
                 /> easy
@@ -221,7 +235,7 @@ function DifficultySelect() {
                     type="radio"
                     name="botDifficulty"
                     value="medium"
-                    checked={botDifficulty === 'medium'}
+                    checked={gameState.botDifficulty === 'medium'}
                     onChange={handleButtonChange}
                     style={buttonStyle}   
                 /> medium
@@ -231,7 +245,7 @@ function DifficultySelect() {
                     type="radio" 
                     name="botDifficulty" 
                     value="hard" 
-                    checked={botDifficulty === 'hard'} 
+                    checked={gameState.botDifficulty === 'hard'} 
                     onChange={handleButtonChange}
                     style={buttonStyle}
                 /> hard
@@ -241,7 +255,7 @@ function DifficultySelect() {
                     type="radio" 
                     name="botDifficulty" 
                     value="insane" 
-                    checked={botDifficulty === 'insane'} 
+                    checked={gameState.botDifficulty === 'insane'} 
                     onChange={handleButtonChange}
                     style={buttonStyle}
                 /> insane
@@ -251,7 +265,7 @@ function DifficultySelect() {
 }
 
 function MiscRuleSelect() {
-    const { setIsUndoEnabled } = useContext(StateContext);
+    const { setStateVariable } = useContext(StateContext);
     return (
         <div style={{ marginTop: "25px" }}>
             <h3>
@@ -260,13 +274,13 @@ function MiscRuleSelect() {
             <label>
                 Enable Undos
             </label>
-            <input type="checkbox" id="enableUndos" onChange={setIsUndoEnabled.bind(this, true)}/>
+            <input type="checkbox" id="enableUndos" onChange={setStateVariable.bind(this, "undoEnabled", true)}/>
         </div>
     )
 }
 
 function DevTools() {
-    const { setBotRoundAllotment } = useContext(StateContext);
+    const { setStateVariable } = useContext(StateContext);
     return (
         <div style={{ marginTop: "25px" }}>
             <h3>
@@ -275,15 +289,13 @@ function DevTools() {
             <label>
                 Bot Thinking Allotment (mcts rounds):
             </label>
-            <input type="text" id="botRoundAllotment" onChange={(event) => setBotRoundAllotment(parseInt(event.target.value))} placeholder="6000"/>
+            <input type="text" id="botRoundAllotment" onChange={(event) => setStateVariable("botRoundAllotment", parseInt(event.target.value))} placeholder="6000"/>
         </div>
     )
 }
 
 export function RuleSelectionScreen() {
-    const { gamemodeSelected, setIsGameCreated, setGameId, setSpectatorStatus, playerIdentifier,
-        setPlayerIdentifier, botDifficulty, setUsername, setGameDimension, setBoardTree, setGamemodeSelected,
-        isUndoEnabled, setIsUndoEnabled, gameDimension, botRoundAllotment } = useContext(StateContext);
+    const { gameState, setStateVariable } = useContext(StateContext);
 
     const joinGame = useCallback(async (gameId) => {
         if (!/^[0-9]{1,6}$/.test(gameId)) {
@@ -294,55 +306,56 @@ export function RuleSelectionScreen() {
         const botRoundAllotmentBox = document.getElementById('botRoundAllotment').value;
         const username = usernameBox.split(' ').join('') === '' ? 'UnnamedLoser' : usernameBox;
         const botRoundAllotment = botRoundAllotmentBox.split(' ').join('') === '' ? 6000 : parseInt(botRoundAllotmentBox);
-        setUsername(username)
-        setGameId(gameId);
+        setStateVariable("botRoundAllotment", botRoundAllotment);
+        setStateVariable("username", username)
+        setStateVariable("gameId", gameId);
         const response = await fetch(HOSTURL+'/'+gameId, {
             method: "PUT",
             headers: {
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-                action: gamemodeSelected === 'botGame' ? 'playComputer' : 'join',
+                action: gameState.gamemodeSelected === 'botGame' ? 'playComputer' : 'join',
                 playerName: username,
-                playerIdentifier: playerIdentifier,
-                botDifficulty: botDifficulty,
+                playerIdentifier: gameState.playerIdentifier,
+                botDifficulty: gameState.botDifficulty,
                 botRoundAllotment: botRoundAllotment
             })
         });
         const jsonResponse = await response.json();
-        setPlayerIdentifier(jsonResponse.playerIdentifier);
-        setIsUndoEnabled(jsonResponse.undoEnabled);
+        setStateVariable("playerIdentifier", jsonResponse.playerIdentifier);
+        setStateVariable("isUndoEnabled", jsonResponse.undoEnabled);
         if (jsonResponse.error) {
             alert("Game does not exist vro.");
         }
         else if (jsonResponse.response === "game is full") {
-            setSpectatorStatus(true);
+            setStateVariable("spectatorStatus", true);
         }
-    }, [botDifficulty, playerIdentifier, gamemodeSelected]);
+    }, [gameState.botDifficulty, gameState.playerIdentifier, gameState.gamemodeSelected]);
 
     const createGame = useCallback(async () => {
 //        const dimensionBox = Number(document.getElementById('gameDimension').value);
-//        setGameDimension(dimensionBox);
-//        setBoardTree(_.cloneDeep(new BoardTree(null, dimensionBox, 0, 0)));
+//        setStateVariable("gameDimension", dimensionBox);
+//        setStateVariable("boardTree", _.cloneDeep(new BoardTree(null, dimensionBox, 0, 0)));
         const response = await fetch(HOSTURL, {
             method: "POST",
             headers: {
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-                gameDimension: gameDimension,
-                undoEnabled: isUndoEnabled
+                gameDimension: gameState.gameDimension,
+                undoEnabled: gameState.isUndoEnabled
             })
         });
         const jsonResponse = await response.json();
         const gameId = jsonResponse.gameID;
         joinGame(gameId);
-        setIsGameCreated(true);
-    }, [joinGame, isUndoEnabled, gameDimension]);
+        setStateVariable("isGameCreated", true);
+    }, [joinGame, gameState.isUndoEnabled, gameState.gameDimension]);
 
     const formSubmit = (event) => {
         event.preventDefault();
-        switch (gamemodeSelected) {
+        switch (gameState.gamemodeSelected) {
             case "joinGame":
                 joinGame()
                 break;
@@ -360,11 +373,11 @@ export function RuleSelectionScreen() {
         }}>
             <PlayerInfo />
             <GetUserName />
-            {gamemodeSelected === "joinGame" ? (<GetGameId />) : (<GetDimension />)}
-            {!(gamemodeSelected === "joinGame") && <PlayerSelect />}
-            {(gamemodeSelected === "botGame") && <DifficultySelect />}
-            {!(gamemodeSelected === "joinGame") && <MiscRuleSelect />}
-            {(gamemodeSelected) === "botGame" && <DevTools />}
+            {gameState.gamemodeSelected === "joinGame" ? (<GetGameId />) : (<GetDimension />)}
+            {!(gameState.gamemodeSelected === "joinGame") && <PlayerSelect />}
+            {(gameState.gamemodeSelected === "botGame") && <DifficultySelect />}
+            {!(gameState.gamemodeSelected === "joinGame") && <MiscRuleSelect />}
+            {(gameState.gamemodeSelected) === "botGame" && <DevTools />}
             <div style={{
                 position: "absolute",
                 width: "100%",
@@ -373,7 +386,7 @@ export function RuleSelectionScreen() {
                 justifyContent: "center",
                 marginBottom: "100px"
             }} >
-                <button onClick={setGamemodeSelected.bind(this, "")} style={{
+                <button onClick={setStateVariable.bind(this,  "gamemodeSelected",  "")} style={{
                     marginRight: "20px",
                     height: "25px",
                     width: "50px"
