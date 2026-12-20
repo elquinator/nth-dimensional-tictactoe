@@ -28,7 +28,7 @@ export function Game() {
       if (username !== '' && gameId !== '') {
         const response = await fetch(pathUrl, { method: "GET" });
         const jsonResponse = await response.json();
-        const respMoveList = jsonResponse.moves;
+        const respMoveList = jsonResponse.moveList;
         if (!gameStarted) {
           const newBoardTree = _.cloneDeep(new BoardTree(null, jsonResponse.gameDimension, 0, 0));
           setPlayerNames([jsonResponse.playerX, jsonResponse.playerO]);
@@ -150,6 +150,7 @@ export function StateProvider({ children }) {
   const [ analysisModeToken, setAnalysisModeToken ] = useState('');
   const [analysisMode, setAnalysisMode] = useState(false);
   const [botPlayingAs, setBotPlayingAs] = useState('X');
+  const [botRoundAllotment, setBotRoundAllotment] = useState(6000);
   const pathUrl = useMemo(() => {
     return HOSTURL + '/' + gameId
   }, [gameId]);
@@ -180,9 +181,10 @@ export function StateProvider({ children }) {
   return (
     <StateContext.Provider value={{
       moveList, currentPlayer, boardTree, winDepth, gameStarted, username, gameId, playerIdentifier, playerNames, gameDimension, pathUrl, spectatorStatus, gameEnded,
-      gameWinner, pauseFetches, gamemodeSelected, isGameCreated, botDifficulty, isUndoEnabled, analysisMode, analysisModeToken, botPlayingAs,
+      gameWinner, pauseFetches, gamemodeSelected, isGameCreated, botDifficulty, isUndoEnabled, analysisMode, analysisModeToken, botPlayingAs, botRoundAllotment,
       setMoveList, setBoardTree, setWinDepth, setGameStarted, setUsername, setGameId, setPlayerIdentifier, setPlayerNames, setGameDimension,
-      updateBoardTree, setSpectatorStatus, setGamemodeSelected, setIsGameCreated, setBotDifficulty, setIsUndoEnabled, setAnalysisMode, setAnalysisModeToken, setBotPlayingAs
+      updateBoardTree, setSpectatorStatus, setGamemodeSelected, setIsGameCreated, setBotDifficulty, setIsUndoEnabled, setAnalysisMode, setAnalysisModeToken, setBotPlayingAs,
+      setBotRoundAllotment
     }}>
       {children}
     </StateContext.Provider>

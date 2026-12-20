@@ -251,7 +251,7 @@ function DifficultySelect() {
 }
 
 function MiscRuleSelect() {
-    const { setIsUndoEnabled } = useContext(StateContext)
+    const { setIsUndoEnabled } = useContext(StateContext);
     return (
         <div style={{ marginTop: "25px" }}>
             <h3>
@@ -265,10 +265,25 @@ function MiscRuleSelect() {
     )
 }
 
+function DevTools() {
+    const { setBotRoundAllotment } = useContext(StateContext);
+    return (
+        <div style={{ marginTop: "25px" }}>
+            <h3>
+                Dev Options:
+            </h3>
+            <label>
+                Bot Thinking Allotment (mcts rounds):
+            </label>
+            <input type="text" id="botRoundAllotment" onChange={(event) => setBotRoundAllotment(parseInt(event.target.value))} placeholder="6000"/>
+        </div>
+    )
+}
+
 export function RuleSelectionScreen() {
     const { gamemodeSelected, setIsGameCreated, setGameId, setSpectatorStatus, playerIdentifier,
         setPlayerIdentifier, botDifficulty, setUsername, setGameDimension, setBoardTree, setGamemodeSelected,
-        isUndoEnabled, setIsUndoEnabled, gameDimension } = useContext(StateContext);
+        isUndoEnabled, setIsUndoEnabled, gameDimension, botRoundAllotment } = useContext(StateContext);
 
     const joinGame = useCallback(async (gameId) => {
         if (!/^[0-9]{1,6}$/.test(gameId)) {
@@ -276,7 +291,9 @@ export function RuleSelectionScreen() {
             gameId = gameIdBox;
         }
         const usernameBox = document.getElementById('username').value;
+        const botRoundAllotmentBox = document.getElementById('botRoundAllotment').value;
         const username = usernameBox.split(' ').join('') === '' ? 'UnnamedLoser' : usernameBox;
+        const botRoundAllotment = botRoundAllotmentBox.split(' ').join('') === '' ? 6000 : parseInt(botRoundAllotmentBox);
         setUsername(username)
         setGameId(gameId);
         const response = await fetch(HOSTURL+'/'+gameId, {
@@ -288,7 +305,8 @@ export function RuleSelectionScreen() {
                 action: gamemodeSelected === 'botGame' ? 'playComputer' : 'join',
                 playerName: username,
                 playerIdentifier: playerIdentifier,
-                botDifficulty: botDifficulty
+                botDifficulty: botDifficulty,
+                botRoundAllotment: botRoundAllotment
             })
         });
         const jsonResponse = await response.json();
@@ -346,6 +364,7 @@ export function RuleSelectionScreen() {
             {!(gamemodeSelected === "joinGame") && <PlayerSelect />}
             {(gamemodeSelected === "botGame") && <DifficultySelect />}
             {!(gamemodeSelected === "joinGame") && <MiscRuleSelect />}
+            {(gamemodeSelected) === "botGame" && <DevTools />}
             <div style={{
                 position: "absolute",
                 width: "100%",
