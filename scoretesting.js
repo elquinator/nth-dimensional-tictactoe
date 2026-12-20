@@ -1,5 +1,5 @@
 import { BoardTree } from "./util.js";
-import { getNextMove } from "./montecarlotreesearch.js";
+import { getNextMove, configuration, configure } from "./montecarlotreesearch.js";
 
 const D2BOARD = {
     depth : 2,
@@ -1013,7 +1013,8 @@ function main() {
     const recommendedMoveList = []; 
     const moveWLs = [];
     for (let i = 0; i < 10; i++) {
-        const [recommendedMove,moveWL] = getNextMove(objectToBoard(D1BOARD), 'X', [])
+        configure({...configuration, oSAEFormulaOptions: {...configuration.oSAEFormulaOptions, useRave: false, roundNum: 10000}})
+        const [recommendedMove,moveWL] = getNextMove(objectToBoard(D1BOARD), 'O', [[0,0],[1,1],[2,2]])
         recommendedMoveList.push(recommendedMove)
         moveWLs.push(moveWL)
         //console.log(recommendedMove)

@@ -155,11 +155,18 @@ app.put("/games/:game_id", (req, res) => {
                 game.isComputerGame = true;
                 game.botDifficulty = body.botDifficulty;
                 game.botRoundAllotment = body.botRoundAllotment;
-                configure({[botToken.toLowerCase()+'SAEFormulaOptions']: {...configuration[botToken.toLowerCase()+'SAEFormulaOptions'], roundNum: game.botRoundAllotment}});
-                const nextMove = getNextMove(game.getBoard(), botToken, game.moveList)[0][0][0];
-                const botMove = game.playerX === humanName ? [] : nextMove.split(',').map(Number);
-                if (botMove.length !== 0) {
-                    game.updateMoves(botMove)
+                if (game.playerX === BOTNAME) {
+                    configure({
+                        [botToken.toLowerCase() + 'SAEFormulaOptions']: {
+                            ...configuration[botToken.toLowerCase() + 'SAEFormulaOptions'],
+                            roundNum: game.botRoundAllotment
+                        }
+                    });
+                    const nextMove = getNextMove(game.getBoard(), botToken, game.moveList)[0][0][0];
+                    const botMove = game.playerX === humanName ? [] : nextMove.split(',').map(Number);
+                    if (botMove.length !== 0) {
+                        game.updateMoves(botMove)
+                    }
                 }
                 res.json({
                     "gameDimension": game.gameDimension,

@@ -121,7 +121,7 @@ const RAVEScore = (RAVEWinCount, RAVESimulationCount) => { return (RAVESimulatio
 
 const explorationTerm = (simulationCount, parentSimulationCount, depth) => {
     return (
-        simulationCount === 0 ? Infinity : Math.pow(1, depth)
+        simulationCount === 0 ? Infinity : Math.pow(1, 1)
             * (configuration.formulaOptions.explorationParam
             * Math.sqrt(Math.log(parentSimulationCount) / simulationCount)))
 }
@@ -130,14 +130,17 @@ const scoreMCRAVEUCB = (winCount, simulationCount, parentSimulationCount, RAVEWi
     //console.log([MCScore(winCount, simulationCount), RAVEScore(RAVEWinCount,RAVESimulationCount), explorationTerm(simulationCount, parentSimulationCount), beta(simulationCount, RAVESimulationCount)])
     return (
         multiply(1 - beta(simulationCount, RAVESimulationCount), MCScore(winCount, simulationCount))
-        + multiply(beta(simulationCount, RAVESimulationCount)), RAVEScore(RAVEWinCount, RAVESimulationCount)
-        + configuration.formulaOptions.useExploration * explorationTerm(simulationCount, parentSimulationCount, depth)) //(simulationCount === 0 ? 0 : Math.sqrt(Math.log(STDDev + 1)) / simulationCount)
+        + multiply(beta(simulationCount, RAVESimulationCount), RAVEScore(RAVEWinCount, RAVESimulationCount))
+        + configuration.formulaOptions.useExploration * explorationTerm(simulationCount, parentSimulationCount, 1)) //(simulationCount === 0 ? 0 : Math.sqrt(Math.log(STDDev + 1)) / simulationCount)
 }
 
 const memoScore = memoize(scoreMCRAVEUCB);
 
 const scoreMCUCB = (winCount, simulationCount, parentSimulationCount, depth) => {
-    return (MCScore(winCount, simulationCount) + explorationTerm(simulationCount, parentSimulationCount, depth)) //depth % 2 === 0 ? simulationCount - winCount : 
+    return (
+        MCScore(winCount, simulationCount)
+        + explorationTerm(simulationCount, parentSimulationCount, depth)
+    ) //depth % 2 === 0 ? simulationCount - winCount :
 }
 
 const scoreMC = (winCount, simulationCount) => {
@@ -150,21 +153,22 @@ function leafWalk(node, board) {
     }
     else {
         //allow player based formula options
-        const nodeScores = node.children.map((child) => {
-            if (!child.score) {
-                child.score =
-                    scoreMCRAVEUCB(
-                        child.winCount,
-                        child.simulationCount,
-                        node.simulationCount,
-                        node.RAVEWinCount[child.move] ?? 0,
-                        node.RAVESimulationCount[child.move] ?? 0,
-                        child.depth,
-                        child.draws
-                    );
-            }
-            return child.score;
-        })
+        const nodeScores = node.children.map((child) => {const thing = (child.simulationCount === 0 ? Infinity : scoreMCRAVEUCB(child.winCount, child.simulationCount, node.simulationCount, node.RAVEWinCount[child.move] ?? 0, node.RAVESimulationCount[child.move] ?? 0)); child.score = thing; return thing})
+        //const nodeScores = node.children.map((child) => {
+        //    if (!child.score) {
+        //        child.score =
+        //            scoreMCRAVEUCB(
+        //                child.winCount,
+        //                child.simulationCount,
+        //                node.simulationCount,
+        //                node.RAVEWinCount[child.move] ?? 0,
+        //                node.RAVESimulationCount[child.move] ?? 0,
+        //                child.depth,
+        //                child.draws
+        //            );
+        //    }
+        //    return child.score;
+        //})
         let max = nodeScores[0];
         let indexOfMax = 0;
         for (let i = 1; i < nodeScores.length; i++) {
