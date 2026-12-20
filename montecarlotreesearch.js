@@ -310,7 +310,7 @@ export function simulateRounds(board, currentPlayer, moveList, rootNode = null) 
     const startTime = Date.now()
     let roundNum = 0;
     while (true) {
-        if (Math.floor(Date.now() / 1000) - Math.floor(startTime / 1000) > configuration.formulaOptions.thinkingDuration ||  rootNode.simulationCount > configuration.formulaOptions.roundNum) { 
+        if (Math.floor(Date.now()) - Math.floor(startTime) > 1000 * configuration.formulaOptions.thinkingDuration ||  rootNode.simulationCount > configuration.formulaOptions.roundNum) { 
             break;
         }
         if (true && roundNum % 1000 === 0) {

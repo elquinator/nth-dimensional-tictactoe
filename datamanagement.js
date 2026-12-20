@@ -92,7 +92,7 @@ export class Game {
     #error;
     constructor(gameID, gameDimension = 1, undoEnabled = false) {
         this.#error = false;
-        this.moves = [];
+        this.moveList = [];
         this.gameID = gameID;
         this.playerX = '';
         this.playerO = '';
@@ -103,6 +103,7 @@ export class Game {
         this.gameHasEnded = false; 
         this.undoEnabled = undoEnabled;
         this.botDifficulty = null;
+        this.botRoundAllotment = null;
         this.statistics = {
             moveStats: {
                 cornerStats: {
@@ -167,14 +168,14 @@ export class Game {
     updateMoves(move, setMovesTo = []) {
         if (setMovesTo.length !== 0) {
             //console.log(setMovesTo)
-            this.moves = setMovesTo;
-            const newBoard = getBoardUsingMoves(this.gameDimension, this.moves);
+            this.moveList = setMovesTo;
+            const newBoard = getBoardUsingMoves(this.gameDimension, this.moveList);
             this.boardObj = boardToObject(newBoard);
         }
         else {
-            this.moves.push(move);
+            this.moveList.push(move);
             const board = objectToBoard(this.boardObj);
-            evaluateMoveOnBoardTree(this.moves.length % 2 === 0 ? 'O' : 'X', move, board);
+            evaluateMoveOnBoardTree(this.moveList.length % 2 === 0 ? 'O' : 'X', move, board);
             this.boardObj = boardToObject(board);
         }
     }

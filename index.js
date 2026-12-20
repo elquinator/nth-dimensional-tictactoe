@@ -6,7 +6,7 @@ const GAMEIDLEN = 6;
 const BOTNAME = "tictactimmy";
 
 import { Game, isDuplicateId } from './datamanagement.js';
-import { getNextMove, simulateRounds } from './montecarlotreesearch.js';
+import { getNextMove, simulateRounds, configure, configuration } from './montecarlotreesearch.js';
 import { objectToBoard } from './datamanagement.js';
 
 // Enable CORS with the defined options
@@ -112,17 +112,19 @@ app.put("/games/:game_id", (req, res) => {
                     });
                     return;
                 }
-                if (!(((game.moves[game.moves.length-1]) ?? ['a','b']).join() === body.move.join())) {
+                if (!(((game.moveList[game.moveList.length-1]) ?? ['a','b']).join() === body.move.join())) {
                     game.updateMoves(body.move);
                 }
                 if (game.isComputerGame && !game.gameHasEnded) {
-                    const [selectedMoves, moveWL] = getNextMove(game.getBoard(), game.playerX === BOTNAME ? 'X' : 'O', game.botDifficulty)
-                    const selectedMove = selectedMoves[0];
-                    if (selectedMove.length === 0) {
+                    const botToken = game.playerX === BOTNAME ? 'X' : 'O'
+                    configure({[botToken.toLowerCase()+'SAEFormulaOptions']: {...configuration[botToken.toLowerCase()+'SAEFormulaOptions'], useRave: false, roundNum: game.botRoundAllotment}});
+                    const moveInfo = getNextMove(game.getBoard(), botToken, game.moveList)
+                    if (moveInfo.length === 0) {
                         game.gameHasEnded = true;
                     }
                     else {
-                        game.updateMoves(selectedMove.split(',').map(Number));
+                        const [moveScores, moveWL] = moveInfo;
+                        game.updateMoves(moveScores[0][0].split(',').map(Number));
                         game.updateMoveStats(moveWL);
                     }
                 }
@@ -148,20 +150,24 @@ app.put("/games/:game_id", (req, res) => {
                         game.playerO = humanName === BOTNAME ? `${BOTNAME}(1)` : humanName;
                     }
                 }
+                const botToken = game.playerX === BOTNAME ? 'X' : 'O';
                 game.gameStarted = true;
                 game.isComputerGame = true;
                 game.botDifficulty = body.botDifficulty;
-                const botMove = game.playerX === humanName ? [] : getNextMove(game.getBoard(), game.playerX === BOTNAME ? 'X' : 'O', body.botDifficulty).split(',').map(Number);
+                game.botRoundAllotment = body.botRoundAllotment;
+                configure({[botToken.toLowerCase()+'SAEFormulaOptions']: {...configuration[botToken.toLowerCase()+'SAEFormulaOptions'], roundNum: game.botRoundAllotment}});
+                const nextMove = getNextMove(game.getBoard(), botToken, game.moveList)[0][0][0];
+                const botMove = game.playerX === humanName ? [] : nextMove.split(',').map(Number);
                 if (botMove.length !== 0) {
                     game.updateMoves(botMove)
                 }
                 res.json({
                     "gameDimension": game.gameDimension,
-                    "move": game.moves,
+                    "move": game.moveList,
                     "playerIdentifier": game.playerX === humanName ? 'X' : 'O'
                 });
                 game.save();
-                break;
+                return;
             case "undoMove":
                 //player requests undo
                 if (game.playerWhoRequestedUndo === '' && !game.isComputerGame) {
@@ -176,7 +182,7 @@ app.put("/games/:game_id", (req, res) => {
                     }
                     //other player accepts undo
                     else if ((game.playerWhoRequestedUndo !== body.playerWhoRequestedUndo) || game.isComputerGame) {
-                        game.updateMoves([], game.moves.slice(0,game.moves.length-(game.isComputerGame ? 2 : 1)));
+                        game.updateMoves([], game.moveList.slice(0,game.moveList.length-(game.isComputerGame ? 2 : 1)));
                         game.playerWhoRequestedUndo = '';
                     }
                     //should never happen
@@ -184,13 +190,14 @@ app.put("/games/:game_id", (req, res) => {
                         res.json({
                             "response": "undo cancelled"
                         })
+                        return;
                     }
                 }
-                game.save()
+                game.save();
                 break;
             //THIS IS FOR DEBUGGING ONLY ~~ REMOVE LATER
             case "setMoves":
-                game.updateMoves([], body.moves);
+                game.updateMoves([], body.moveList);
                 console.log("writing to file")    
                 console.log(game)    
                 game.save();

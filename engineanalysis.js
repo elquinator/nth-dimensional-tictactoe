@@ -2,6 +2,7 @@ import { configuration, getNextMove } from "./montecarlotreesearch.js";
 import { BoardTree, evaluateMoveOnBoardTree, getAvailableMoves } from "./util.js";
 import { parseArgs } from "node:util";
 import { configure, MonteCarloTree } from "./montecarlotreesearch.js";
+import { STATUS_CODES } from "node:http";
 
 function runGame(gameDepth) {
     let totalTimeSpentX = 0;
@@ -17,10 +18,10 @@ function runGame(gameDepth) {
     let rootNode = new MonteCarloTree(currentPlayer === 'X' ? 'O' : 'X', getAvailableMoves(board))
     while (board.wonBy === '') {
         const nextMove = getNextMove(board, currentPlayer, moveList, rootNode);
-        rootNode = rootNode.children.find(child => child.move.join(',') === nextMove[0][0][0]);
         if (nextMove.length === 0) {
             break;
         }
+        rootNode = rootNode.children.find(child => child.move.join(',') === nextMove[0][0][0]);
         const move = nextMove[0][0][0].split(',').map(Number)
         moveList.push(move);
         console.log(`${currentPlayer} played ${move}`)
@@ -74,19 +75,23 @@ function simulateGames(numGamesToPlay = 10, gameDepth = 1, gameOptions = {}) {
 }
 
 const options = {
-    numGamesToPlay: { type: 'string', short: 'n', default: '10' },
+    numGamesToPlay: { type: 'string', short: 'n', default: '5' },
     gameDepth: { type: 'string', short: 'd', default: '1' },
-    sweepAmount: { type: 'string', short: 'a', default: '3' }
+    sweepAmount: { type: 'string', short: 'a', default: '1' }
 };
 
 function findLowestRoundNum(roundNum, gameDepth, numberOfGamesPerTest, expectedOutcome) {
     let stats = expectedOutcome;
-    let increment = -1000;
-    while (increment < -250) {
-        while (stats.xWins === expectedOutcome.xWins && stats.draws === expectedOutcome.draws) {
+    let increment = -(roundNum / 6);
+    if (-increment >= roundNum) {
+        console.log("??")
+    }
+    while (increment < -50) {
+        while (stats.xWins === expectedOutcome.xWins && stats.draws === expectedOutcome.draws && roundNum > -increment) {
             roundNum += increment;
             stats = simulateGames(numberOfGamesPerTest, gameDepth, { xSAEFormulaOptions: { ...configuration.xSAEFormulaOptions, roundNum: roundNum } });
         }
+        console.log(`critical roundNum reached: ${JSON.stringify(stats)}, round: ${roundNum}, inc: ${increment}`)
         roundNum -= increment;
         increment = increment / 2; 
     }
