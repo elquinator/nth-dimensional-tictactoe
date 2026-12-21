@@ -3,6 +3,7 @@ import { BoardTree, evaluateMoveOnBoardTree, getAvailableMoves } from "./util.js
 import { parseArgs } from "node:util";
 import { configure, MonteCarloTree } from "./montecarlotreesearch.js";
 import { STATUS_CODES } from "node:http";
+import _ from "lodash";
 
 function runGame(gameDepth) {
     let totalTimeSpentX = 0;
@@ -15,13 +16,15 @@ function runGame(gameDepth) {
     };
     let currentPlayer = 'X';
     const board = new BoardTree(null, gameDepth, 0, 0);
-    let rootNode = new MonteCarloTree(currentPlayer === 'X' ? 'O' : 'X', getAvailableMoves(board))
+    let rootNode = null;//new MonteCarloTree(currentPlayer === 'X' ? 'O' : 'X', getAvailableMoves(board))
     while (board.wonBy === '') {
         const nextMove = getNextMove(board, currentPlayer, moveList, rootNode);
         if (nextMove.length === 0) {
             break;
         }
-        rootNode = rootNode.children.find(child => child.move.join(',') === nextMove[0][0][0]);
+        if (rootNode) {
+            rootNode = rootNode.children.find(child => child.move.join(',') === nextMove[0][0][0]);
+        }
         const move = nextMove[0][0][0].split(',').map(Number)
         moveList.push(move);
         console.log(`${currentPlayer} played ${move}`)
@@ -75,12 +78,39 @@ function simulateGames(numGamesToPlay = 10, gameDepth = 1, gameOptions = {}) {
 }
 
 const options = {
-    numGamesToPlay: { type: 'string', short: 'n', default: '5' },
+    numGamesToPlay: { type: 'string', short: 'n', default: '50' },
     gameDepth: { type: 'string', short: 'd', default: '1' },
     sweepAmount: { type: 'string', short: 'a', default: '1' }
 };
 
-function findLowestRoundNum(roundNum, gameDepth, numberOfGamesPerTest, expectedOutcome) {
+const testCase = {
+    position: {
+        moveList: [[0,0], [1,1], [2,2]]
+    },
+    acceptableResponses: [
+        [0,1], [1,0], [2,1], [1,2]
+    ],
+    botToken: "O"
+}
+
+const testCase2 = {
+    position: {
+        moveList: [[1,1], [0,0], [2,2]]
+    },
+    acceptableResponses: [
+        [0,2], [2,0]
+    ],
+    botToken: "O"
+}
+
+function testConfig(testCase, gameDepth, config) {
+    configure(config);
+    const board = new BoardTree(null, gameDepth, 0, 0);
+    const nextMove = getNextMove(board, testCase.botToken, testCase.position.moveList)[0][0][0].split(",").map(Number);
+    return testCase.acceptableResponses.some((move) => (_.isEqual(move, nextMove)));
+}
+
+function findLowestRoundNumLegacy(roundNum, gameDepth, numberOfGamesPerTest, expectedOutcome) {
     let stats = expectedOutcome;
     let increment = -(roundNum / 6);
     if (-increment >= roundNum) {
@@ -89,13 +119,43 @@ function findLowestRoundNum(roundNum, gameDepth, numberOfGamesPerTest, expectedO
     while (increment < -50) {
         while (stats.xWins === expectedOutcome.xWins && stats.draws === expectedOutcome.draws && roundNum > -increment) {
             roundNum += increment;
-            stats = simulateGames(numberOfGamesPerTest, gameDepth, { xSAEFormulaOptions: { ...configuration.xSAEFormulaOptions, roundNum: roundNum } });
+            stats = simulateGames(numberOfGamesPerTest, gameDepth, { oSAEFormulaOptions: { ...configuration.oSAEFormulaOptions, roundNum: roundNum } });
         }
         console.log(`critical roundNum reached: ${JSON.stringify(stats)}, round: ${roundNum}, inc: ${increment}`)
+        stats = expectedOutcome;
+        roundNum -= increment;
+        increment = increment / 2;
+    }
+    return roundNum;
+}
+
+function findLowestRoundNum(roundNum, gameDepth, testCount, testCase) {
+    let increment = -(roundNum / 6);
+    let passedTest = true;
+    while (increment < -50) {
+        while (roundNum > 0 && passedTest) {
+            for (let testNum = 0; testNum < testCount; testNum++) {
+                passedTest = passedTest && testConfig(testCase, gameDepth, {
+                    [testCase.botToken.toLowerCase()+'SAEFormulaOptions']: {
+                        ...configuration[testCase.botToken.toLowerCase()+'SAEFormulaOptions'],
+                        roundNum: roundNum
+                    }
+                })
+            }
+            if (passedTest) {
+                roundNum += increment;
+                console.log(roundNum);
+            }
+        }
         roundNum -= increment;
         increment = increment / 2; 
     }
     return roundNum;
+}
+
+function tuneExploration(gameDepth, testCount, expectedOutcome) {
+    let increment = 0.1
+    let explorationParam = configuration.xSAEFormulaOptions.explorationParam
 }
 
 function main() {
@@ -122,7 +182,8 @@ function main() {
     }
     let incrementOfTheConstantThatWeAreChanging = .1;
     console.log('finding round num')
-    localConfig.roundNum = findLowestRoundNum(localConfig.roundNum, gameDepth, numberOfGamesPerTest, expectedOutcome);
+    //localConfig.roundNum = findLowestRoundNumLegacy(localConfig.roundNum, gameDepth, numberOfGamesPerTest, expectedOutcome);
+    localConfig.roundNum = Math.round(findLowestRoundNum(localConfig.roundNum, gameDepth, 20, testCase2));
     for (let sweepNumber = 0; sweepNumber < sweepAmount; sweepNumber++) {
         console.log("sweep number: " + sweepNumber)
         for (const changingConstant of ['betaConstant', 'explorationConstant']) {
@@ -152,4 +213,5 @@ function main() {
     console.log(localConfig)
 }
 
-main()
+//main()
+console.log(simulateGames(100,1))

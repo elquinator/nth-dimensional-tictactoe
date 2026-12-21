@@ -3,15 +3,15 @@ import { DEBUGMODE } from "./constants.js";
 import { memoize } from 'micro-memoize';
 
 const THINKINGDURATION = 100; // in seconds
-const ROUNDNUM = 6000;
-const EXPLORATIONPARAM = Math.sqrt(2);
+const ROUNDNUM = 1500;
+const EXPLORATIONPARAM = 1.6//Math.sqrt(2);
 const BETACONSTANT = 1;
 export const configuration = {
     //assume MC or RAVE is always true
     xSAEFormulaOptions: {
         useMC: true,
         useExploration: true,
-        useRave: true,
+        useRave: false,
         betaConstant: BETACONSTANT,
         thinkingDuration: THINKINGDURATION,
         roundNum: ROUNDNUM,
@@ -20,7 +20,7 @@ export const configuration = {
     oSAEFormulaOptions: {
         useMC: true,
         useExploration: true,
-        useRave: true,
+        useRave: false,
         betaConstant: BETACONSTANT,
         thinkingDuration: THINKINGDURATION,
         roundNum: ROUNDNUM,
