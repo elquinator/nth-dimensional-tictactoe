@@ -1,3 +1,3 @@
 This is nth dimensional tictactoe (the new hit game). 
 
-Visit [Link](https://tictactoe.abra.ms/)
+Visit [this link](https://tictactoe.abra.ms/) to play!
