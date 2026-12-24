@@ -1,0 +1,28 @@
+{
+  "name": "tictactoe-server",
+  "version": "1.0.0",
+  "description": "ttd",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "node --watch index.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zeroaltitude/tictactoe-server.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/zeroaltitude/tictactoe-server/issues"
+  },
+  "homepage": "https://github.com/zeroaltitude/tictactoe-server#readme",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "lodash": "^4.18.1",
+    "micro-memoize": "^5.2.4"
+  }
+}
