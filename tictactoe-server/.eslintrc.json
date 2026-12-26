@@ -1,0 +1,13 @@
+{
+  "extends": [
+    "react-app",
+    "react-app/jest",
+    "plugin:@stylistic/js/recommended-extends"
+  ],
+  "plugins": [
+    "@stylistic/js"
+  ],
+  "rules": {
+    "@stylistic/js/semi": ["error", "always"]
+  }
+}

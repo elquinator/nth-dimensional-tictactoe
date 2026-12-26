@@ -7,7 +7,7 @@ export class BoardTree {
         this.children=0
         this.wonBy=''
         this.isActive = true
-        if (depth==0) {
+        if (depth　=== 0) {
           return 0
         }
         this.children=[]
@@ -36,7 +36,7 @@ export class BoardTree {
     if (this.wonBy !== '') {
       this.isActive=false
     }
-    // if i am the top layer board, i am active 
+    // if i am the top layer board, i am active
     else if (this.parent == null) {
       this.isActive = true;
     }
@@ -44,12 +44,12 @@ export class BoardTree {
     else if (this.parent.isActive === false) {
       this.isActive = false;
     }
-    // if target board is already won or fully taken, allow any board on same layer to be active except the one that is fully taken or won  
+    // if target board is already won or fully taken, allow any board on same layer to be active except the one that is fully taken or won
     else if (targetBoard.wonBy!=='' || (targetBoard.children.every((row) => {return row.every((board) => {return board.wonBy !== ''})}) && !(this.children.every((row) => {return row.every((board) => {return board.wonBy !== ''})})))) {
       this.isActive=true
     }
     // if i am the board that should be active by rules of the game, i am active
-    else if (this.row==shiftedRoute[shiftedRoute.length-(this.depth*2)] && this.column==shiftedRoute[shiftedRoute.length-(this.depth*2)+1]) {
+    else if (this.row === shiftedRoute[shiftedRoute.length-(this.depth*2)] && this.column === shiftedRoute[shiftedRoute.length-(this.depth*2)+1]) {
       this.isActive=true
     }
     // if none of these cases are true, i am not active
@@ -60,7 +60,11 @@ export class BoardTree {
   setActiveStatus(shiftedRoute) {
     this.adjustActiveStatus(shiftedRoute)
     if (this.depth>1) {
-      this.children.map((row)=>{row.map((board)=>{board.setActiveStatus(shiftedRoute)})})
+      this.children.map((row) =>
+          row.map((board) =>
+              board.setActiveStatus(shiftedRoute)
+          )
+      )
     }
   }
 }
@@ -68,7 +72,12 @@ export class BoardTree {
 export function checkWin(toCheck) {
   const winconditions = [[[0, 0], [0, 1], [0, 2]], [[1, 0], [1, 1], [1, 2]], [[2, 0], [2, 1], [2, 2]], [[0, 0], [1, 0], [2, 0]], [[0, 1], [1, 1], [2, 1]], [[0, 2], [1, 2], [2, 2]], [[0, 2], [1, 1], [2, 0]], [[0, 0], [1, 1], [2, 2]]]
   for (let i=0; i<winconditions.length; i++) {
-    if (toCheck.children[winconditions[i][0][0]][winconditions[i][0][1]].wonBy==toCheck.children[winconditions[i][1][0]][winconditions[i][1][1]].wonBy&&toCheck.children[winconditions[i][1][0]][winconditions[i][1][1]].wonBy==toCheck.children[winconditions[i][2][0]][winconditions[i][2][1]].wonBy&&toCheck.children[winconditions[i][0][0]][winconditions[i][0][1]].wonBy!="") {
+    if (
+        toCheck.children[winconditions[i][0][0]][winconditions[i][0][1]].wonBy === toCheck.children[winconditions[i][1][0]][winconditions[i][1][1]].wonBy
+        &&
+        toCheck.children[winconditions[i][1][0]][winconditions[i][1][1]].wonBy === toCheck.children[winconditions[i][2][0]][winconditions[i][2][1]].wonBy
+        &&
+        toCheck.children[winconditions[i][0][0]][winconditions[i][0][1]].wonBy !== "") {
       return true;
     }
   }
