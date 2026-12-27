@@ -6,7 +6,7 @@ node_modules
 .idea
 
 # game files
-state/games/*.json
+tictactoe-server/state/games/*.json
 
 # C extensions
 *.so
