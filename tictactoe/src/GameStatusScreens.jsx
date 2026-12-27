@@ -4,7 +4,7 @@ import Board from "./Board"
 import { GameInfo } from "./GameInfo"
 import Moves, { MainMenu } from "./Moves"
 import { PLAYERS, HOSTURL } from "./constants"
-import { BoardTree } from "./util";
+import {BoardTree, evaluateMoveOnBoardTree} from "./util";
 import _ from "lodash"
 
 export function EndGameScreen() {
@@ -60,7 +60,7 @@ export function WaitingForPlayerScreen() {
             width:"100%",
             alignContent: "center"
         }}>
-        <h1>gameState.username: {gameState.username}</h1>
+        <h1>username: {gameState.username}</h1>
         <h1>player: {gameState.playerIdentifier}</h1>
         <h2>waiting for another player...</h2>
         <p1>gameID: {gameState.gameId}</p1>
@@ -132,6 +132,7 @@ function PlayerInfo() {
 function updateDimension(dimension, setStateVariable) {
     setStateVariable("gameDimension", dimension)
     setStateVariable("boardTree", new BoardTree(null, dimension, 0, 0))
+    console.log(dimension)
 }
 
 export function GetDimension() {
@@ -141,7 +142,7 @@ export function GetDimension() {
             <label>
                 dimension: 
             </label>
-            <input type='number' id="gameDimension" value={gameState.gameDimension} onChange={(event) => {updateDimension(event.target.value, setStateVariable)}} min='1' max='6' placeholder="#" required/>
+            <input type='number' id="gameDimension" value={gameState.gameDimension} onChange={(event) => {updateDimension(parseInt(event.target.value), setStateVariable)}} min='1' max='6' placeholder="#" required/>
         </div>
     )
 }
@@ -298,15 +299,18 @@ export function RuleSelectionScreen() {
     const { gameState, setStateVariable } = useContext(StateContext);
 
     const joinGame = useCallback(async (gameId) => {
+        let botRoundAllotment = null;
         if (!/^[0-9]{1,6}$/.test(gameId)) {
             const gameIdBox = document.getElementById('gameId').value;
             gameId = gameIdBox;
         }
         const usernameBox = document.getElementById('username').value;
-        const botRoundAllotmentBox = document.getElementById('botRoundAllotment').value;
+        if (gameState.gamemodeSelected === "botGame") {
+            const botRoundAllotmentBox = document.getElementById('botRoundAllotment').value;
+            botRoundAllotment = botRoundAllotmentBox.split(' ').join('') === '' ? 6000 : parseInt(botRoundAllotmentBox);
+            setStateVariable("botRoundAllotment", botRoundAllotment);
+        }
         const username = usernameBox.split(' ').join('') === '' ? 'UnnamedLoser' : usernameBox;
-        const botRoundAllotment = botRoundAllotmentBox.split(' ').join('') === '' ? 6000 : parseInt(botRoundAllotmentBox);
-        setStateVariable("botRoundAllotment", botRoundAllotment);
         setStateVariable("username", username)
         setStateVariable("gameId", gameId);
         const response = await fetch(HOSTURL+'/'+gameId, {

@@ -106,6 +106,7 @@ export const evaluateMoveOnBoardTree = (playerCurrent, currentMove, boardTree, s
   let currentBoard = treeNode;
   let winDepth = 0;
   let coords = [];
+  console.log(currentBoard);
   currentBoard.children[currentMove[currentMove.length - 2]][currentMove[currentMove.length - 1]].wonBy = playerCurrent;
   while (checkWin(currentBoard)) {
     coords = [currentBoard.row, currentBoard.column];

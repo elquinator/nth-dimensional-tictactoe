@@ -13,7 +13,7 @@ export default function Board(props) {
     const rows=[0,1,2];
     const columns=[0,1,2];
     const letters=['A','B','C']
-    const boardActiveFlag=(props.treeNode.isActive && props.depth==1);
+    const boardActiveFlag=(props.treeNode.isActive && props.depth === 1);
     return (
         <div id={"board-" + props.depth + "-" + props.row + "-" + props.column } style={{
             padding: `${(props.depth+1)*15}px`,
@@ -24,7 +24,7 @@ export default function Board(props) {
             <table>
                 {rows.map((row) => (
                     <tr>
-                        {props.depth == gameState.gameDimension ? <h1 style={{ display: "table-cell", height:"100%", verticalAlign: "middle", color:"rgb(134, 0, 0)"}}>{letters[row]}</h1>:''}
+                        {props.depth === gameState.gameDimension ? <h1 style={{ display: "table-cell", height:"100%", verticalAlign: "middle", color:"rgb(134, 0, 0)"}}>{letters[row]}</h1>:''}
                         {columns.map((column)=>(
                             <td id={"cell-" + "-" + props.depth + "-" + props.row + "-" + props.column + "-" + row + "-" + column} style={{
                                 borderBottom: row<2? `${props.depth*3+1}px solid black`:'',

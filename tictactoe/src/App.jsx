@@ -156,6 +156,7 @@ export function StateProvider({ children }) {
     setGameState(INITIALGAMESTATE);
   };
   const setStateVariable = (key, value) => {
+    console.log(key, value);
     setGameState(untouched => ({
       ...untouched,
       [key]: value
@@ -173,10 +174,10 @@ export function StateProvider({ children }) {
     if (gameState.moveList.length > respMoveList.length) {
       console.log("resetting move list")
       const wipedTree = new BoardTree(null, gameState.gameDimension, 0, 0);
-      gameState.boardTree = evaluateMovesOnBoardTree([], respMoveList, wipedTree);
+      boardTree = evaluateMovesOnBoardTree([], respMoveList, wipedTree);
     }
     else {
-      gameState.boardTree = evaluateMovesOnBoardTree(gameState.moveList, respMoveList, gameState.boardTree);
+      boardTree = evaluateMovesOnBoardTree(gameState.moveList, respMoveList, boardTree);
     }
     if (gameState.boardTree.wonBy !== '' || getAvailableMoves(gameState.boardTree).length === 0) {
       setStateVariable("gameEnded", true);
@@ -184,7 +185,7 @@ export function StateProvider({ children }) {
     }
     console.log('stti222222ng movelist')
     setStateVariable("moveList", respMoveList);
-    setStateVariable("boardTree", _.cloneDeep(gameState.boardTree));
+    setStateVariable("boardTree", _.cloneDeep(boardTree));
     return 0;
   }, [gameState.moveList])
 

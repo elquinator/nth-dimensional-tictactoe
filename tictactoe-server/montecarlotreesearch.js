@@ -311,12 +311,17 @@ export function simulateRounds(board, currentPlayer, moveList, rootNode = null) 
   if (!rootNode) {
     rootNode = new MonteCarloTree(currentPlayer === 'X' ? 'O' : 'X', getAvailableMoves(board));
   }
+  let roundNum = 0
   const startTime = Date.now();
   while (true) {
     if (Math.floor(Date.now()) - Math.floor(startTime) > 1000 * configuration.formulaOptions.thinkingDuration || rootNode.simulationCount > configuration.formulaOptions.roundNum) {
       break;
     }
+    if (roundNum % 1000 === 0) {
+      console.log(roundNum)
+    }
     executeRound(rootNode, board, moveList);
+    roundNum++;
   }
   const timeTaken = Date.now() - startTime;
   const scores = {};

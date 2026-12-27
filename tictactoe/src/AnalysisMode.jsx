@@ -112,7 +112,7 @@ export function AnalysisMode() {
     const [scores, setScores] = useState({});
 
     const updateBoardTree = useCallback((analysisModeToken, move, boardTree) => {
-        gameState.boardTree = evaluateMoveOnBoardTree(analysisModeToken, move, boardTree);
+        boardTree = evaluateMoveOnBoardTree(analysisModeToken, move, boardTree);
         setStateVariable("boardTree", _.cloneDeep(boardTree));
         return 0;
     }, [])
